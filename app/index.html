@@ -27,7 +27,7 @@
       <a href="#settings" data-page="settings"><span aria-hidden="true">⇄</span>同步与设置</a>
     </nav>
     <div class="side-note"><span class="small-orbit" aria-hidden="true">✧</span><p>世界很大。<br>今天只弄懂一件事，<br>也算向前一步。</p></div>
-    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.0.0</small></footer>
+    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.1.0</small></footer>
   </aside>
   <div class="workspace">
     <header class="topbar"><span id="page-caption">探索台</span><div class="status-controls"><span id="connection-status" role="status">离线优先</span><button class="quiet compact" id="sync-now">同步</button><button class="primary compact" data-action="new">＋ 新探索</button></div></header>
@@ -38,9 +38,10 @@
     <form id="task-form">
       <div class="dialog-head"><div><span class="muted">一张任务卡就能开始</span><h2 id="task-dialog-title">今天想弄懂什么？</h2></div><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
       <label>探索主题<input name="title" required maxlength="160" placeholder="例如：Skydive 到底能帮我做什么？"></label>
-      <div class="two-col"><label>探索方式<select name="kind" id="kind-select"></select></label><label>主要副职业<select name="career" id="career-select"></select></label></div>
+      <label>探索方式<select name="kind" id="kind-select"></select></label>
       <p class="hint" id="kind-hint"></p>
       <label>本次只想弄清的问题<textarea name="prompt" rows="3" maxlength="4000" placeholder="不用写长计划。可以随时停下，稍后继续。"></textarea></label>
+      <details class="disclosure task-career-details" id="task-career-details"><summary>调整副职业归属（可选）</summary><label>主要副职业<select name="career" id="career-select"></select></label><p class="muted">已有默认归属，不必为了开始一个小任务先选职业。</p></details>
       <fieldset id="fusion-parents" hidden><legend>选择至少两条已完成的知识</legend><div id="parent-list"></div></fieldset>
       <div class="dialog-actions"><button type="button" class="quiet" data-close>先不开始</button><button type="submit" class="primary">创建探索</button></div>
     </form>

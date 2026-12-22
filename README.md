@@ -4,6 +4,12 @@
 
 [打开应用](https://yiy1x.github.io/wanxiang-archive/) · [数值与参考](docs/NUMERICS-RESEARCH.md) · [验证与限制](docs/VERIFICATION.md)
 
+## v1.1：只看眼前一步
+
+职业页只展示当前身份和下一阶，经验与成果条件始终可见；已走过的阶段折叠，后期职业等到走近才揭晓。副职业不再铺开四张待解锁卡片。首页优先当前任务，成就推荐根据任务类型变化，普通成就点开再读条件。
+
+数值、60枚成就总数和存档结构不变。[剧情与虚拟好友调研方案](docs/FRIENDLY-DESIGN-RESEARCH.md)已准备，**尚未加入剧情系统、聊天或关系养成**。本轮只增加专题各阶段的过程说明。
+
 ## 已实现
 
 - 单人文字学习 RPG，手机、平板、电脑响应式布局，可安装为 PWA。
@@ -68,4 +74,5 @@ npm start
 - `app/js/crypto.js`、`sync.js`：加密与GitHub同步；不含凭证。
 - `tests/`：数值、撤销、并发、错误口令等自动测试。
 - `scripts/browser-smoke.mjs`：独立桌面/手机浏览器验收，含加密同步模拟、错误口令和离线刷新；只允许本地站点。
+- `scripts/friendly-smoke.mjs`：新档、中期、后期、满阶档案的渐进展示与移动布局验收，不写入正式云端。
 - `docs/`：原始假设、机制对照、验证记录。

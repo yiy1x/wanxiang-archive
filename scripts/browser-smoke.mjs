@@ -27,7 +27,7 @@ for(const page of [first,second]){
   page.setDefaultTimeout(9000);
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin);
-  await page.getByRole('heading',{name:'让好奇心， 成为你的成长。'}).waitFor();
+  await page.getByRole('heading',{name:'从一个问题开始。'}).waitFor();
 }
 const make=async(page,title,note)=>{
   await page.getByRole('button',{name:'＋ 新探索',exact:true}).click();
@@ -44,7 +44,8 @@ await make(first,'浏览器验收：第一条见闻','这是虚构验收记录�
 assert.equal(await first.locator('.xp-line').innerText(),'12 / 24 XP');
 await first.getByRole('link',{name:'成就录',exact:true}).click();
 await first.locator('.achievement').first().waitFor();
-assert.equal(await first.locator('.achievement').count(),60);
+assert.equal(await first.locator('.achievement').count(),54);
+assert.equal(await first.locator('.sealed-milestones').count(),1);
 await first.locator('.achievement').filter({hasText:'三句话入门'}).click();
 await first.getByLabel('这份成果怎样满足条件？').fill('我的记录说明了是什么、用途和一项限制。');
 await first.locator('#proof-form input[type=checkbox]').check();

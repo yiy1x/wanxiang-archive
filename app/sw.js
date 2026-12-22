@@ -5,6 +5,7 @@ const APP_SHELL = [
   './styles.css',
   './manifest.webmanifest',
   './assets/icon.svg',
+  './assets/observatory.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './js/catalog.js',
@@ -13,6 +14,7 @@ const APP_SHELL = [
   './js/sync.js',
   './js/storage.js',
   './js/app.js',
+  './js/presentation.js',
 ];
 
 self.addEventListener('install', (event) => {
