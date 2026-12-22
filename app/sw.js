@@ -1,0 +1,42 @@
+const CACHE_NAME = 'wanxiang-archive-v1';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './styles.css',
+  './manifest.webmanifest',
+  './assets/icon.svg',
+  './assets/icon-192.png',
+  './assets/icon-512.png',
+  './js/catalog.js',
+  './js/engine.js',
+  './js/crypto.js',
+  './js/sync.js',
+  './js/storage.js',
+  './js/app.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin) {
+    return;
+  }
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      return cached || fetch(event.request).catch(() => new Response('离线缓存中没有这个页面，请联网后重试。', {status: 503}));
+    }),
+  );
+});

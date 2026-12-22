@@ -1,0 +1,31 @@
+{
+  "name": "万象档案 · 学习成长RPG",
+  "short_name": "万象档案",
+  "description": "以真实前沿调研、临时好奇探索与全成就收藏驱动的个人文字 RPG，支持手机与电脑跨端同步。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F7F4",
+  "theme_color": "#1D4E6E",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

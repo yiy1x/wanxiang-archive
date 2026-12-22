@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#1D4E6E">
+  <meta name="description" content="万象档案，把每一次真实探索变成角色的成长。单人文字学习 RPG，可安装，可离线，可加密同步。">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>万象档案 · 从好奇开始</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到内容</a>
+  <aside class="sidebar">
+    <a class="brand" href="#explore"><img src="./assets/icon.svg" width="38" height="38" alt=""><span>万象档案<small>个人探索与成长</small></span></a>
+    <nav aria-label="主导航" id="nav">
+      <a href="#explore" data-page="explore"><span aria-hidden="true">◈</span>探索台</a>
+      <a href="#character" data-page="character"><span aria-hidden="true">⌘</span>职业</a>
+      <a href="#knowledge" data-page="knowledge"><span aria-hidden="true">▤</span>知识图鉴</a>
+      <a href="#achievements" data-page="achievements"><span aria-hidden="true">◇</span>成就录</a>
+      <a href="#settings" data-page="settings"><span aria-hidden="true">⇄</span>同步与设置</a>
+    </nav>
+    <div class="side-note"><span class="small-orbit" aria-hidden="true">✧</span><p>世界很大。<br>今天只弄懂一件事，<br>也算向前一步。</p></div>
+    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.0.0</small></footer>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><span id="page-caption">探索台</span><div class="status-controls"><span id="connection-status" role="status">离线优先</span><button class="quiet compact" id="sync-now">同步</button><button class="primary compact" data-action="new">＋ 新探索</button></div></header>
+    <main id="main" tabindex="-1"></main>
+    <footer class="page-footer">经验记录投入，成果证明成长。休息不会扣分。</footer>
+  </div>
+  <dialog id="task-dialog" aria-labelledby="task-dialog-title">
+    <form id="task-form">
+      <div class="dialog-head"><div><span class="muted">一张任务卡就能开始</span><h2 id="task-dialog-title">今天想弄懂什么？</h2></div><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
+      <label>探索主题<input name="title" required maxlength="160" placeholder="例如：Skydive 到底能帮我做什么？"></label>
+      <div class="two-col"><label>探索方式<select name="kind" id="kind-select"></select></label><label>主要副职业<select name="career" id="career-select"></select></label></div>
+      <p class="hint" id="kind-hint"></p>
+      <label>本次只想弄清的问题<textarea name="prompt" rows="3" maxlength="4000" placeholder="不用写长计划。可以随时停下，稍后继续。"></textarea></label>
+      <fieldset id="fusion-parents" hidden><legend>选择至少两条已完成的知识</legend><div id="parent-list"></div></fieldset>
+      <div class="dialog-actions"><button type="button" class="quiet" data-close>先不开始</button><button type="submit" class="primary">创建探索</button></div>
+    </form>
+  </dialog>
+  <dialog id="complete-dialog" aria-labelledby="complete-title">
+    <form id="complete-form">
+      <div class="dialog-head"><div><span class="muted" id="complete-meta"></span><h2 id="complete-title">留下这次收获</h2></div><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
+      <p id="complete-goal" class="hint"></p>
+      <label>自己的理解 / 结果 / 尚不确定的地方<textarea name="note" required rows="6" maxlength="12000" placeholder="可以很短。回答了什么？什么证据改变了你的想法？不成功的验证也值得记录。"></textarea></label>
+      <label>来源或作品位置<input name="source" maxlength="3000" placeholder="链接、论文标题、书页或本地作品名称"></label>
+      <p class="muted">按你的实际成果结算，不由字数或计时决定。系统不会假装判断你是否真的掌握。</p>
+      <div class="dialog-actions"><button type="button" class="quiet" data-close>继续探索</button><button class="primary" type="submit" id="complete-submit">保存并结算</button></div>
+    </form>
+  </dialog>
+  <dialog id="proof-dialog" aria-labelledby="proof-title">
+    <form id="proof-form">
+      <div class="dialog-head"><div><span class="muted" id="proof-code"></span><h2 id="proof-title">成就证据</h2></div><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
+      <p class="hint" id="proof-rule"></p>
+      <label>关联已完成的探索<select name="taskId" id="proof-task" required></select></label>
+      <label>这份成果怎样满足条件？<textarea name="note" rows="4" required maxlength="4000" placeholder="引用已有成果即可，不用额外写一份报告。"></textarea></label>
+      <label class="checkline"><input type="checkbox" name="confirmed" required>我已对照条件核查，确认这是真实完成的成果。</label>
+      <p class="muted" id="proof-warning"></p>
+      <div class="dialog-actions"><button class="quiet" type="button" data-close>稍后再看</button><button class="primary" type="submit">记录成果</button></div>
+    </form>
+  </dialog>
+  <dialog id="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title"><form id="confirm-form"><h2 id="confirm-title">确认修改</h2><p id="confirm-message"></p><div class="dialog-actions"><button type="button" class="quiet" data-close>取消</button><button class="primary" type="submit">确认</button></div></form></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>万象档案需要 JavaScript 来保存本地进度。请在浏览器设置中启用。</noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

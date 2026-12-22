@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { GitHubSync } from '../app/js/sync.js';
+import { emptyState } from '../app/js/engine.js';
+test('令牌与密码不得写入本地配置',async()=>{const source=await readFile('app/js/storage.js','utf8');assert.match(source,/JSON\.stringify\(\{owner:config\.owner,repo:config\.repo\}\)/);assert.doesNotMatch(source,/setItem\([^\n]*(token|password)/);});
+test('所有动态HTML内容统一转义且来源链接协议白名单',async()=>{const source=await readFile('app/js/app.js','utf8');assert.match(source,/replace\(\/\[&<>/);assert.match(source,/\['https:','http:'\]\.includes\(url\.protocol\)/);assert.doesNotMatch(source,/eval\(|new Function\(/);});
+test('静态缓存不缓存GitHub API，构建按内容更新缓存版本',async()=>{const sw=await readFile('app/sw.js','utf8'),build=await readFile('scripts/build.mjs','utf8');assert.match(sw,/url\.origin !== self\.location\.origin/);assert.match(sw,/event\.request\.method !== 'GET'/);assert.match(build,/createHash\('sha256'\)/);});
+test('重复并发冲突最多4次，保留本机合并结果',async()=>{let writes=0,applied=0;const sync=new GitHubSync({owner:'test',repo:'vault',token:'token',password:'long-enough-password',fetcher:async(url,options)=>{if(!url.includes('contents'))return Response.json({private:true});if(options.method==='PUT'){writes++;return Response.json({},{status:409});}return Response.json({},{status:404});}});await assert.rejects(sync.sync(()=>emptyState(),()=>applied++));assert.equal(writes,4);assert.equal(applied,4);});
+test('不接受路径穿越式仓库名',()=>{assert.throws(()=>new GitHubSync({owner:'owner',repo:'../vault',token:'token',password:'long-enough-password'}));});
