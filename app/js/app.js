@@ -6,7 +6,7 @@ import { GitHubSync } from './sync.js';
 import { journey, achievementPresentation, recommendation, completionGuidance } from './presentation.js';
 import { setupDirector } from './director-ui.js';
 import { fullBrief } from './director.js';
-import { setupGame, attributesHtml, boardHtml } from './game-ui.js';
+import { setupGame, attributesHtml } from './game-ui.js';
 
 const main=document.querySelector('#main');
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -15,7 +15,6 @@ const date=value=>new Date(value).toLocaleDateString('zh-CN',{month:'short',day:
 let state=emptyState(),device='',fatal='',page='explore',search='',group='all',syncClient=null,syncing=false,syncQueued=false,syncTimer=null,connection='未连接云端',installPrompt=null,completionContext=null,proofContext=null,confirmAction=null,toastTimer=null;
 try{state=storage.load();device=storage.deviceId();}catch(error){fatal=error.message;}
 const view=()=>materialize(state);
-const careerName=id=>CAREERS.find(item=>item.id===id)?.name||'';
 function toast(message,error=false){
   const box=byId('toast'),target=document.querySelector('dialog[open]:focus-within')||document.querySelector('dialog[open]')||document.body;
   target.append(box);box.textContent=message;box.className=`visible${error?' error':''}`;
@@ -25,7 +24,9 @@ function status(message){connection=message;byId('connection-status').textConten
 function describeError(error){toast(error?.message||'操作未完成，请重试。',true);}
 async function commit(type,data){
   if(fatal)throw new Error(fatal);
+  const creatingTask=type==='task.put'&&!data.archived&&!state.events.some(event=>event.type==='task.put'&&event.data.id===data.id);
   state=await storage.atomicUpdate(current=>append(merge(current,state),type,data,device));
+  if(creatingTask)game.preferTask(data.id);
   render();scheduleSync();
 }
 function scheduleSync(){if(!syncClient)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>synchronize(),1800);}
@@ -59,24 +60,25 @@ function taskCard(task,current){
   const next=project?(stage===4?12:24):type.xp;
   const goal=project?task.steps?.[stage]||completionGuidance(task,`p${stage}`):task.deliverable||task.prompt||type.hint;
   return `<article class="task-card">
-    <div class="tags"><span class="tag">${type.name}${project?` ${stage+1}/5`:''}</span><span class="tag green">+${next} XP</span><small>${careerName(task.career)}</small></div>
+    <div class="tags"><span class="tag">${type.name}${project?` ${stage+1}/5`:''}</span><span class="tag green">+${next} XP</span></div>
     <h3>${esc(task.title)}</h3><p>${esc(goal)}</p>
     ${project?`<div class="budget">${progress(earned,type.xp,'课题进度')}<span>${earned} / ${type.xp} XP</span></div>`:''}
     <div class="task-actions"><button class="quiet-link" data-action="detail" data-id="${task.id}">查看档案</button><button class="primary compact" data-action="complete" data-id="${task.id}">${project?STAGES[stage]:'记录收获'}</button></div>
   </article>`;
 }
 function explore(current){
-  const active=current.tasks.filter(task=>!task.archived&&!current.done.has(task.id)).reverse();
-  const rec=recommendation(current),returning=current.complete.length>0;
-  const templateButton=(template,index)=>`<button class="template" data-action="template" data-index="${index}"><span class="symbol" aria-hidden="true">${['◈','⌕','▤','⌘'][index]}</span><strong>${template.title}</strong><span>${TASKS[template.kind].size} · ${TASKS[template.kind].xp} XP</span></button>`;
+  const returning=current.complete.length>0,rec=recommendation(current);
   return `<section class="hero ${returning?'hero-returning':''}" aria-label="角色概况">
     <div class="sky-profile"><h1>万象档案馆 <span>第一卷</span></h1>${rankOrbit(current)}</div>
     <button class="hero-career" data-action="navigate" data-page="character">职业详情 ›</button>
   </section>
-  ${attributesHtml(current,true)}${game.guideHtml(current)}
-  ${active.length?`<section class="current-quests"><div class="section-head"><h2>正在探索 <small>(${active.length})</small></h2><button class="quiet-link" data-action="navigate" data-page="knowledge">全部档案</button></div><div class="task-list">${active.slice(0,3).map(task=>taskCard(task,current)).join('')}${active.length>3?`<details class="disclosure"><summary>查看另外 ${active.length-3} 项探索</summary><div class="task-list">${active.slice(3).map(task=>taskCard(task,current)).join('')}</div></details>`:''}</div></section>`:''}
-  ${boardHtml(current)}
-  <div class="content-columns archive-columns"><section><details class="disclosure exploration-menu" ${returning?'':'open'}><summary>常用委托</summary><section class="templates">${TEMPLATES.map(templateButton).join('')}</section></details></section><aside><div class="section-head"><h2>成就线索</h2></div>${rec?`<div class="recommendation"><span class="diamond" aria-hidden="true">◇</span><small> ${GROUPS[rec.item.id[0]]}</small><h3>${rec.item.title}</h3><p>${rec.item.rule}</p><small class="recommendation-reason">${esc(rec.reason)}</small><button class="quiet-link" data-action="proof" data-id="${rec.item.id}">查看条件</button></div>`:'<div class="panel"><p>这条路线上的推荐已完成。</p><button class="quiet-link" data-action="navigate" data-page="achievements">去成就录看看其他发现</button></div>'}<details class="disclosure log-disclosure"><summary>成长日志${current.complete.length?` · 最近 ${Math.min(5,current.complete.length)} 次`:''}</summary>${current.complete.length?`<ol class="timeline">${current.complete.slice().sort((left,right)=>Date.parse(right.at)-Date.parse(left.at)).slice(0,5).map(item=>`<li><time>${date(item.at)}</time><p>${esc(item.task.title)}<span class="gain">+${item.xp} XP</span></p><small>${item.data.slot.startsWith('r')?'间隔复习':item.task.kind==='project'?STAGES[Number(item.data.slot[1])]:TASKS[item.task.kind].name}</small></li>`).join('')}</ol>`:'<p class="muted">第一次结算，会被记在这里。</p>'}</details></aside></div>`;
+  ${attributesHtml(current,true)}${game.board(current,taskCard)}
+  <details class="disclosure exploration-menu" id="archive-extras"><summary>成就线索与常用委托</summary>
+    ${rec?`<div class="compact-clue"><span>◇ ${rec.item.title}</span><button class="quiet-link" data-action="proof" data-id="${rec.item.id}">查看条件</button></div>`:''}
+    <div class="template-rows">${TEMPLATES.map((template,index)=>`<button class="quest-row" data-action="template" data-index="${index}"><span><strong>${template.title}</strong><small>${TASKS[template.kind].xp} XP${template.kind==='project'?' / 全卷':''}</small></span><span class="row-action">查看委托</span></button>`).join('')}</div>
+    ${current.complete.length?`<h3 class="archive-log-title">最近收获</h3><ol class="timeline">${current.complete.slice().sort((left,right)=>right.clock-left.clock).slice(0,3).map(item=>`<li><time>${date(item.at)}</time><p>${esc(item.task.title)}<span class="gain">+${item.xp} XP</span></p></li>`).join('')}</ol>`:''}
+    <button class="quiet-link" data-action="navigate" data-page="knowledge">去知识图鉴回看收获</button>
+  </details>`;
 }
 function promotion(current, path) {
   if (!path.next) return `<section class="next-step">
@@ -150,14 +152,22 @@ function render(){
   document.querySelectorAll('#nav a').forEach(link=>{if(link.dataset.page===page)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
   if(fatal){main.innerHTML=`<div class="error-box"><h2>暂时不能读取本机存档</h2><p>${esc(fatal)}</p><div class="actions-row"><button class="quiet" data-action="rescue">导出原始存档</button><button class="quiet" data-action="restore-snapshot">恢复上次快照</button></div></div>`;return;}
   const samePage=main.dataset.view===page;
-  const opened=samePage?new Map([...main.querySelectorAll('details')].map(element=>[element.querySelector('summary')?.textContent,element.open])):new Map();
+  const activeControl=samePage&&main.contains(document.activeElement)?document.activeElement:null;
+  let focusSelector=null;
+  if(activeControl?.matches('summary')&&activeControl.parentElement.id)focusSelector=`#${CSS.escape(activeControl.parentElement.id)}>summary`;
+  else if(activeControl?.matches('button[data-action]')){
+    focusSelector=['action','id','index','group','slot'].filter(key=>activeControl.dataset[key]!==undefined)
+      .map(key=>`[data-${key}="${CSS.escape(activeControl.dataset[key])}"]`).join('');
+  }
+  const opened=samePage?new Map([...main.querySelectorAll('details')].map(element=>[element.id||element.querySelector('summary')?.textContent,element.open])):new Map();
   const fields=samePage?[...main.querySelectorAll('input:not([type=file]),textarea,select')].map(element=>({
     selector:element.id?`#${CSS.escape(element.id)}`:element.name?`#${element.form.id} [name="${CSS.escape(element.name)}"]`:null,
     value:element.value,checked:element.checked,focus:element===document.activeElement,
     start:element.selectionStart,end:element.selectionEnd,
   })):[];
   const current=view();main.innerHTML=({explore,character,knowledge,achievements,settings}[page])(current);main.dataset.view=page;
-  for(const element of main.querySelectorAll('details')){const summary=element.querySelector('summary')?.textContent;if(opened.has(summary))element.open=opened.get(summary);}
+  for(const element of main.querySelectorAll('details')){const key=element.id||element.querySelector('summary')?.textContent;if(opened.has(key))element.open=opened.get(key);}
+  if(focusSelector)main.querySelector(focusSelector)?.focus({preventScroll:true});
   for(const field of fields){
     const element=field.selector&&main.querySelector(field.selector);
     if(!element)continue;
@@ -218,7 +228,8 @@ function confirm(message,action){confirmAction=action;byId('confirm-message').te
 function download(name,text){const blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=name;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 async function handleAction(button){
   const {action,id,index}=button.dataset;
-  if(['tutorial','dismiss-guide','board','guide-step'].includes(action)){await game.action(action,id);return;}
+  if(action==='focus-task'){game.focusTask(id);return;}
+  if(['tutorial','dismiss-guide','board'].includes(action)){await game.action(action,id);return;}
   if(action==='review-achievements'){byId('detail-dialog').close();game.review(id);return;}
   if(action==='new'){byId('detail-dialog').close();director.open();}
   if(action==='director-settings')director.settings();

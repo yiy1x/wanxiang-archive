@@ -73,7 +73,7 @@ try{
   assert.match(await page.locator('#complete-goal').innerText(),/原始资料/);
   await page.locator('#complete-dialog [data-close]').first().click();
   assert.equal(await page.locator('.hero-returning').count(),1);
-  const template=page.locator('.exploration-menu');assert.equal(await template.evaluate(element=>element.open),true);
+  const template=page.locator('.exploration-menu');assert.equal(await template.evaluate(element=>element.open),false);
   await page.reload();await page.locator('.hero-returning').waitFor();
   assert.equal(await page.locator('.exploration-menu').evaluate(element=>element.open),false);
   await page.getByRole('link',{name:'成就录',exact:true}).click();await page.locator('.achievement').first().waitFor();

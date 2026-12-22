@@ -1,6 +1,6 @@
 {
   "name": "wanxiang-archive",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "test:friendly": "node scripts/friendly-smoke.mjs",
     "test:director": "node scripts/director-smoke.mjs",
     "test:game": "node scripts/game-smoke.mjs",
+    "test:board": "node scripts/board-smoke.mjs",
     "test:soak": "node scripts/soak.mjs"
   },
   "engines": { "node": ">=22" }

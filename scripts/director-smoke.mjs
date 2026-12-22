@@ -86,7 +86,8 @@ try{
     assert.equal(await page.locator('.task-card').count(),1);
     await page.locator('#director-accept').evaluate(button=>{button.click();button.click();});
     await page.locator('#director-dialog').waitFor({state:'hidden'});
-    assert.equal(await page.locator('.task-card').count(),2);
+    assert.equal(await page.locator('.task-card').count(),1);
+    assert.equal(await page.locator('#other-quests .quest-row').count(),1);
     await page.locator('a[href="#settings"]').click();await page.locator('#sync-form').waitFor();
     const token=page.locator('#sync-form [name=token]');
     await token.fill('synthetic-sync-token');

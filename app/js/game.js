@@ -1,6 +1,7 @@
 import { TASKS, RANKS, ACHIEVEMENTS } from './catalog.js';
 import { followUp, achievementPresentation } from './presentation.js';
 import { ruleDraft } from './director.js';
+import { reviewAvailability } from './engine.js';
 
 export const ATTRIBUTES=[
   {id:'insight',name:'洞察',symbol:'◉',hint:'见闻与来源查证'},
@@ -48,6 +49,22 @@ export function questBoard(current){
   }else records.push({id:'rank',track:'全收集',title:'万象全鉴',text:'回到成就录，寻找尚未点亮的印记。',action:'achievements'});
   records.push({id:'special',track:'特殊',title:'两条知识，一次新联系',text:finished.length>=2?'任选两条已完成的知识，提出想法并验证。':`图鉴已有 ${finished.length}/2 条完成记录，集齐后开启。`,action:'fusion',locked:finished.length<2,missing:Math.max(0,2-finished.length),reward:30});
   return records;
+}
+export function homePlan(current,selectedTaskId='',now=Date.now()){
+  const cards=questBoard(current);
+  const active=current.tasks.filter(task=>!task.archived&&!current.done.has(task.id)).reverse();
+  const task=active.find(item=>item.id===selectedTaskId)||active[0]||null;
+  const rank=cards.find(card=>card.id==='rank');
+  const focus=task?{id:'main',title:task.title,action:'continue',taskId:task.id}:
+    current.awards.has('A01')&&rank?.action==='draft'?rank:cards[0];
+  const alternatives=cards.filter(card=>card.id!==focus.id&&!card.locked&&card.action!=='continue');
+  let review=null;
+  for(const item of current.tasks){
+    if(item.archived||!current.done.has(item.id))continue;
+    const available=reviewAvailability(current,item.id,now);
+    if(available.allowed&&(!review||available.next<review.next))review={taskId:item.id,title:item.title,next:available.next};
+  }
+  return {focus,task,others:active.filter(item=>item.id!==task?.id),alternatives,locked:cards.filter(card=>card.locked),review};
 }
 export function settlement(before,after,taskId,slot){
   const task=after.tasks.find(item=>item.id===taskId);

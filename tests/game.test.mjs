@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState,append,materialize } from '../app/js/engine.js';
-import { attributes,questBoard,tutorialStage,settlement,reviewCandidates } from '../app/js/game.js';
+import { attributes,questBoard,tutorialStage,settlement,reviewCandidates,homePlan } from '../app/js/game.js';
 import { reviewInput,reviewResult,askReview } from '../app/js/review.js';
 
 const task={id:'first',title:'一种新工具',kind:'glimpse',career:'intel',prompt:'',parents:[],archived:false};
@@ -33,6 +33,47 @@ test('四类委托、特殊解锁、当前和下一职业，无未来剧透',()=
   state=append(state,'slot.put',{...state.events[1].data,taskId:'second'},'test');
   const current=materialize(state);assert.equal(questBoard(current)[3].locked,false);
   const active=materialize(fresh());assert.equal(questBoard(active)[0].taskId,'first');
+});
+test('首页一次一项，已选任务保持，无重复当前建议',()=>{
+  let state=fresh();state=append(state,'task.put',{...task,id:'second',title:'另一个问题'},'test');
+  const current=materialize(state);
+  assert.equal(homePlan(current).task.id,'second');
+  const plan=homePlan(current,'first');assert.equal(plan.task.id,'first');assert.equal(plan.others[0].id,'second');
+  assert.equal(plan.alternatives.some(card=>card.taskId==='first'),false);
+  assert.equal(plan.alternatives.some(card=>card.locked),false);
+  state=append(state,'task.put',{...task,archived:true},'test');
+  assert.equal(homePlan(materialize(state),'first').task.id,'second');
+});
+test('无在途任务时指向可接晋升；终阶不捏造未来任务',()=>{
+  const current=materialize(finish(fresh()));
+  assert.equal(homePlan(current).focus.id,'rank');
+  const ready={...current,proofReady:new Map([['A02',true]])};
+  assert.equal(homePlan(ready).focus.id,'main');
+  const capped={...current,rankIndex:7};
+  const plan=homePlan(capped);assert.equal(plan.focus.id,'main');assert.equal(plan.alternatives.find(card=>card.id==='rank').action,'achievements');
+});
+test('到期复习只在备选项提供，不打断进行中的探索',()=>{
+  const state=finish(fresh()),current=materialize(state),at=Date.parse(state.events.at(-1).at);
+  assert.equal(homePlan(current,'',at+3600000).review,null);
+  assert.equal(homePlan(current,'',at+86400001).review.taskId,'first');
+  const next=append(state,'task.put',{...task,id:'active'},'test');
+  const plan=homePlan(materialize(next),'',at+86400001);
+  assert.equal(plan.task.id,'active');assert.equal(plan.review.taskId,'first');
+});
+test('切换后不会把另一个进行中的晋升任务重复列为新方向',()=>{
+  let state=finish(fresh());const follow=questBoard(materialize(state)).find(card=>card.id==='rank').draft;
+  state=append(state,'task.put',{...task,...follow,id:'rank-task'},'test');
+  state=append(state,'task.put',{...task,id:'ordinary'},'test');
+  const plan=homePlan(materialize(state),'ordinary');
+  assert.equal(plan.others.some(item=>item.id==='rank-task'),true);
+  assert.equal(plan.alternatives.some(item=>item.taskId==='rank-task'),false);
+});
+test('专题当前奖励取有效阶段；查证已归档不继续推荐它',()=>{
+  let state=append(emptyState(),'task.put',{...task,kind:'project'},'test');
+  for(let index=0;index<4;index++)state=append(state,'slot.put',{taskId:'first',slot:`p${index}`,note:'有效的阶段成果',source:'原始资料',active:true},'test');
+  const current=materialize(state);assert.equal(questBoard(current)[0].reward,12);
+  state=append(state,'task.put',{...task,kind:'project',archived:true},'test');
+  assert.equal(homePlan(materialize(state)).task,null);
 });
 test('结算列出精确增量，不将副职业贡献重复加XP',()=>{
   const before=materialize(fresh()),after=materialize(finish(fresh()));

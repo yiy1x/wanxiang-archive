@@ -35,6 +35,7 @@ jobs:
           npm run test:friendly
           npm run test:director
           npm run test:game
+          npm run test:board
           node scripts/update-smoke.mjs
           node scripts/library-smoke.mjs
       - uses: actions/upload-pages-artifact@v3

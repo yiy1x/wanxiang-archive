@@ -4,7 +4,8 @@ import { materialize, merge } from '../app/js/engine.js';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
-const url = 'http://127.0.0.1:4173';
+const url = process.env.APP_URL||'http://127.0.0.1:4173';
+assert.ok(['127.0.0.1','localhost'].includes(new URL(url).hostname));
 const until = Date.parse(process.argv[2]) || Date.now()+60000;
 const started = Date.now();
 const errors = [];
@@ -45,6 +46,11 @@ try {
     assert.equal(view.xp,cycle*24);
     assert.equal(view.done.size,cycle*2);
     assert.deepEqual(errors,[]);
+    for(const tab of tabs){
+      assert.equal(await tab.locator('.focus-slot').count(),1);
+      assert.equal(await tab.locator('.quest-grid').count(),0);
+      assert.equal(await tab.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false);
+    }
     if(cycle%10===0||cycle===1||elapsed>100)log('round',cycle,offline?'offline':'online',snapshots[0].events.length,'events',view.xp,'XP',elapsed,'ms');
     await delay(Math.min(cycle<25?1000:30000,Math.max(0,until-Date.now())));
   } while (Date.now()<until);

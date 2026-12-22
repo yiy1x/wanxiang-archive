@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS, CAREERS, TASKS } from './catalog.js';
-import { attributes, questBoard, tutorialStage, settlement, reviewCandidates } from './game.js';
+import { attributes, questBoard, tutorialStage, settlement, reviewCandidates, homePlan } from './game.js';
 import { askReview, reviewResult, reviewPrompt } from './review.js';
 import { ruleDraft } from './director.js';
 
@@ -9,12 +9,48 @@ export function attributesHtml(current,compact=false){
   if(compact)return `<button class="stat-ribbon" data-action="navigate" data-page="character" aria-label="查看四象成长详情">${attributes(current).map(attribute=>`<span data-attribute="${attribute.id}"><i aria-hidden="true">${attribute.symbol}</i><span>${attribute.name}</span><b>${attribute.value}</b></span>`).join('')}</button>`;
   return `<section class="attribute-panel" aria-label="角色属性"><div class="attribute-heading"><h2>四象</h2><span>属性随探索成长 · 最高20级</span></div><div class="attribute-grid">${attributes(current).map(attribute=>`<div class="attribute" data-attribute="${attribute.id}"><span class="attribute-icon" aria-hidden="true">${attribute.symbol}</span><div><div class="attribute-label"><strong>${attribute.name}</strong><b>${attribute.value}<small> / 20</small></b></div><progress value="${attribute.value}" max="20" aria-label="${attribute.name} ${attribute.value}级"></progress><span class="attribute-hint">${attribute.hint}${attribute.remaining?` · 还差 ${attribute.remaining} 贡献`:' · 已臻圆满'}</span></div></div>`).join('')}</div></section>`;
 }
-export function boardHtml(current){
-  return `<section class="quest-board"><div class="section-head"><div><h2>委托簿</h2><p class="muted">从你的档案里，找到下一条路。</p></div><button class="quiet-link" data-action="new">自己提出问题</button></div><div class="quest-grid">${questBoard(current).map(card=>`<article class="quest-card quest-${card.id}${card.locked?' quest-locked':''}"><div class="quest-category"><span>${card.track}</span><span aria-hidden="true">${{main:'◈',side:'◇',rank:'⌁',special:'✧'}[card.id]}</span></div><h3>${esc(card.title)}</h3><p>${esc(card.text)}</p><div class="quest-bottom"><span>${card.locked?'等待解锁':card.reward?`+${card.reward} XP`:card.draft?`${TASKS[card.draft.kind].xp} XP${card.draft.kind==='project'?' / 全卷':''}`:'收藏进度'}</span><button class="quiet-link" data-action="board" data-id="${card.id}" ${card.locked?'disabled':''}>${card.locked?`还需 ${card.missing} 条知识`:card.action==='continue'?'继续探索':card.action==='achievements'?'查看成就':card.action==='career'?'查看条件':'查看委托'}</button></div></article>`).join('')}</div></section>`;
+function boardReward(card){
+  if(card.reward)return `+${card.reward} XP`;
+  if(card.action!=='draft')return '';
+  return `${TASKS[card.draft.kind].xp} XP${card.draft.kind==='project'?' / 全卷':''}`;
+}
+function directionRow(card){
+  const label={career:'查看条件',achievements:'查看成就',fusion:'连接知识',draft:'查看委托'}[card.action];
+  const reward=boardReward(card);
+  return `<button class="quest-row quest-${card.id}" data-action="board" data-id="${card.id}">
+    <span><strong>${esc(card.title)}</strong><small>${card.track}${reward?` · ${reward}`:''}</small></span>
+    <span class="row-action">${label}</span></button>`;
+}
+function boardHtml(current,{selectedTaskId,guide,fresh,renderTask}){
+  const {focus,task,others,alternatives,locked,review}=homePlan(current,selectedTaskId);
+  const main=task?renderTask(task,current):fresh?
+    `<article class="focus-card fresh-start">
+      <span class="focus-label">新人事务处来信</span><h3>你的第一份委托</h3>
+      <p>从一个问题出发，带回一条新见闻。</p>
+      <div class="focus-actions"><button class="primary" data-action="tutorial">拆开录用通知</button><button class="quiet-link" data-action="new">直接探索</button></div>
+    </article>`:
+    `<article class="focus-card quest-${focus.id}">
+      <span class="focus-label">${focus.id==='rank'?'晋升委托':'推荐委托'} <span>${boardReward(focus)}</span></span>
+      <h3>${esc(focus.title)}</h3><p>${esc(focus.text)}</p>
+      <button class="primary" data-action="board" data-id="${focus.id}">查看委托</button>
+    </article>`;
+  return `<section class="quest-board" aria-labelledby="board-heading">
+    <div class="section-head"><h2 id="board-heading">委托簿</h2>${guide}</div>
+    <div class="focus-slot">${main}</div>
+    ${others.length?`<details class="other-quests" id="other-quests"><summary>切换探索 <span>另有 ${others.length} 项</span></summary>
+      <div class="quest-rows">${others.map(item=>`<button class="quest-row" data-action="focus-task" data-id="${item.id}"><span><strong>${esc(item.title)}</strong><small>${TASKS[item.kind].name}</small></span><span class="row-action">切换</span></button>`).join('')}</div></details>`:''}
+    <details class="other-directions" id="other-directions"><summary>换个方向</summary>
+      <div class="quest-rows">${alternatives.map(directionRow).join('')}
+      ${review?`<button class="quest-row" data-action="review" data-id="${review.taskId}"><span><strong>${esc(review.title)}</strong><small>复习 · 6 XP</small></span><span class="row-action">闭卷回忆</span></button>`:''}</div>
+      ${locked.length?`<p class="locked-direction">知识融合 · 再完成 ${locked[0].missing} 项探索后开启</p>`:''}
+    </details></section>`;
 }
 export function setupGame({view,commit,render,director,toast,confirm,openComplete,newTask}){
   let preference='';
   try{preference=localStorage.getItem('wanxiang-tutorial-v1')||'';}catch{}
+  let selectedTaskId='';
+  try{selectedTaskId=localStorage.getItem('wanxiang-focus-task-v1')||'';}catch{}
+  const preferTask=taskId=>{selectedTaskId=taskId;try{localStorage.setItem('wanxiang-focus-task-v1',taskId);}catch{}};
   let receipt=null,reviewContext=null,reviewOutput=null,request=null,epoch=0;
   const tutorial=element('tutorial-dialog'),resultDialog=element('settlement-dialog'),reviewDialog=element('review-dialog');
   const savePreference=value=>{preference=value;try{localStorage.setItem('wanxiang-tutorial-v1',value);}catch{}render();};
@@ -25,14 +61,11 @@ export function setupGame({view,commit,render,director,toast,confirm,openComplet
   });
   element('tutorial-dismiss').addEventListener('click',()=>{savePreference('dismissed');tutorial.close();});
   function guideHtml(current){
-    if(preference==='dismissed')return '';
-    if(!preference&&current.tasks.length)return '';
-    if(!preference)return `<section class="invitation"><span class="invitation-mark" aria-hidden="true">✉</span><div><span class="letter-from">新人事务处来信</span><h2>档案馆正在寻找新的求知者。</h2><p>从一条见闻出发，解锁你的首次晋升。</p></div><button class="primary" data-action="tutorial">拆开录用通知</button></section>`;
+    if(preference!=='active')return '';
     const stage=tutorialStage(current);
-    if(stage===4)return `<section class="tutorial-strip completed"><span aria-hidden="true">✧</span><div><strong>新手篇章完成</strong><p>你已成为观测者，接下来由你选择探索方向。</p></div><button class="quiet-link" data-action="dismiss-guide">收起指南</button></section>`;
-    const labels=['领取第一份委托','带回你的发现','给收获补上来源','完成一次独立查证'];
-    const descriptions=['写一句想了解什么，预览后接取。','去找资料或做一次尝试，再点「记录收获」。','补记一份有原始来源的见闻，点亮第一枚印记。','去委托簿接取晋升任务，核对两个独立来源。'];
-    return `<section class="tutorial-strip"><span class="tutorial-number">${stage+1}<small>/4</small></span><div><strong>${labels[stage]}</strong><p>${descriptions[stage]}</p></div><button class="quiet-link" data-action="guide-step">${stage===0?'领取委托':stage===1?'记录收获':stage===2?'开启见闻':'查看晋升委托'}</button><button class="icon-button" data-action="dismiss-guide" aria-label="收起新手指南">×</button></section>`;
+    if(stage===4)return '';
+    const labels=['领取委托','带回发现','补上来源','独立查证'];
+    return `<div class="tutorial-hint"><span>新手 ${stage+1}/4 · ${labels[stage]}</span><button class="icon-button" data-action="dismiss-guide" aria-label="收起新手指南">×</button></div>`;
   }
   function openCard(id){
     const card=questBoard(view()).find(item=>item.id===id);if(!card||card.locked)return;
@@ -42,6 +75,15 @@ export function setupGame({view,commit,render,director,toast,confirm,openComplet
     if(card.action==='achievements')location.hash='achievements';
     if(card.action==='fusion')newTask({title:'',kind:'fusion',career:'research',prompt:'连接两条旧知识，提出一个点子，并用小案例检验。'});
   }
+  document.addEventListener('click',event=>{
+    const summary=event.target.closest('.quest-board details>summary,#archive-extras>summary');
+    if(!summary)return;
+    requestAnimationFrame(()=>{
+      if(!summary.parentElement?.open)return;
+      const bounds=summary.getBoundingClientRect();
+      if(bounds.bottom>window.innerHeight*0.7)summary.parentElement.scrollIntoView({block:'start',behavior:'instant'});
+    });
+  });
   function showSettlement(before,after,taskId,slot){
     receipt=settlement(before,after,taskId,slot);
     const {task,entry,xp,stats,badges,rankUp,levelUp,level,knowledgeNew}=receipt;
@@ -125,19 +167,22 @@ export function setupGame({view,commit,render,director,toast,confirm,openComplet
     }catch(error){button.disabled=false;element('review-status').textContent=error.message;}
   });
   return {
-    guideHtml,showSettlement,
+    showSettlement,preferTask,
+    board:(current,renderTask)=>boardHtml(current,{selectedTaskId,guide:guideHtml(current),fresh:!current.tasks.length&&preference!=='dismissed',renderTask}),
+    focusTask:taskId=>{
+      const current=view();
+      const task=current.tasks.find(item=>item.id===taskId&&!item.archived&&!current.done.has(item.id));
+      if(!task)return;
+      preferTask(taskId);
+      element('other-quests').open=false;render();
+      const control=document.querySelector('.focus-slot .primary');control?.focus({preventScroll:true});
+      document.querySelector('.quest-board')?.scrollIntoView({block:'start',behavior:'instant'});
+    },
     review:taskId=>{const entry=(view().entries.get(taskId)||[]).at(-1);if(entry)openReview(entry);},
     action:async(action,id)=>{
       if(action==='tutorial')openTutorial();
       if(action==='dismiss-guide')savePreference('dismissed');
       if(action==='board')openCard(id);
-      if(action==='guide-step'){
-        const current=view(),stage=tutorialStage(current);
-        if(stage===0)openTutorial();
-        else if(stage===1){const task=current.tasks.find(item=>!item.archived);if(task)openComplete(task.id);}
-        else if(stage===2)director.open(ruleDraft('认识一个新概念并找到原始来源'));
-        else if(stage===3)openCard('rank');
-      }
     },
   };
 }
