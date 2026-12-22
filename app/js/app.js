@@ -7,6 +7,7 @@ import { journey, achievementPresentation, recommendation, completionGuidance } 
 import { setupDirector } from './director-ui.js';
 import { fullBrief } from './director.js';
 import { setupGame, attributesHtml } from './game-ui.js';
+import { setupCloud } from './cloud-ui.js';
 
 const main=document.querySelector('#main');
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -27,24 +28,36 @@ async function commit(type,data){
   const creatingTask=type==='task.put'&&!data.archived&&!state.events.some(event=>event.type==='task.put'&&event.data.id===data.id);
   state=await storage.atomicUpdate(current=>append(merge(current,state),type,data,device));
   if(creatingTask)game.preferTask(data.id);
-  render();scheduleSync();
+  render();cloud.dirty();scheduleSync();
 }
-function scheduleSync(){if(!syncClient)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>synchronize(),1800);}
+function scheduleSync(delay=1800){if(!syncClient)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>synchronize(),delay);}
 async function synchronize(){
   if(!syncClient){if(page!=='settings')location.hash='settings';return;}
   if(syncing){syncQueued=true;return;}
   if(!navigator.onLine){status('离线 · 已保存在本机');return;}
-  syncing=true;syncQueued=false;status('正在加密同步…');
+  clearTimeout(syncTimer);syncing=true;syncQueued=false;status('正在加密同步…');
   const client=syncClient;
+  cloud.syncing(client);
   let pending=state;
   try {
     const result=await client.sync(()=>merge(pending,state,storage.load()),combined=>{pending=merge(pending,combined);});
-    state=await storage.combine(merge(state,pending));
     if(client!==syncClient)return;
-    status(`已同步 · ${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}`);
+    state=await storage.atomicUpdate(current=>client===syncClient?merge(current,state,pending):current);
+    if(client!==syncClient)return;
+    const pendingChanges=state.events.length>result.count;
+    status(pendingChanges?'本机已保存 · 等待同步':`已同步 · ${new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}`);
     render();
-    if(state.events.length>result.count)syncQueued=true;
-  } catch(error) {try{state=await storage.combine(merge(state,pending));render();}catch(saveError){describeError(saveError);}if(client===syncClient){status('同步未完成 · 本机记录保留');describeError(error);}}
+    await cloud.synced(client,pendingChanges);
+    if(pendingChanges)syncQueued=true;
+  } catch(error) {
+    if(client!==syncClient)return;
+    try{state=await storage.atomicUpdate(current=>client===syncClient?merge(current,state,pending):current);render();}catch(saveError){describeError(saveError);}
+    if(client!==syncClient)return;
+    status(error.code==='network'?'无法连接云端 · 本机已保存':'同步未完成 · 本机记录保留');
+    await cloud.failed(client,error);
+    if(error.code==='network'&&client===syncClient&&navigator.onLine&&!document.hidden)scheduleSync(15000);
+    else describeError(error);
+  }
   finally{syncing=false;if(syncQueued)scheduleSync();}
 }
 function progress(value,max,label){return `<progress max="${max||1}" value="${Math.min(value,max||1)}" aria-label="${esc(label)}"></progress>`;}
@@ -143,7 +156,34 @@ function achievements(current){
     ${future?`<div class="sealed-milestones" role="note"><span aria-hidden="true">✧</span><div><strong>还有 ${future} 枚职业里程碑，留待以后发现。</strong><p>已计入本卷收藏总数。到达前一阶段后，它们会逐一展开。</p></div></div>`:''}
     ${!list.length?'<p class="no-result">没有匹配的成就，换一个关键词试试。</p>':''}`;
 }
-function settings(){const config=storage.readConfig();return `<div class="page-title"><h1>同步与设置</h1><p>手机与电脑使用同一个私有仓库同步。</p></div><div class="settings-grid"><section class="panel"><h2>加密跨设备同步</h2><p class="muted">同步前先确认：正文会在本机加密，GitHub 只收到密文。令牌和口令只驻留当前页面内存，关闭后需重新解锁。</p><div class="notice">${esc(connection)}${syncClient?' · 本页打开时每 60 秒检查更新。':''}</div><form id="sync-form"><div class="two-col"><label>GitHub 用户名<input name="owner" value="${esc(config.owner||'yiy1x')}" required autocomplete="off"></label><label>私有同步仓库<input name="repo" value="${esc(config.repo||'wanxiang-vault')}" required autocomplete="off"></label></div><label>仅此仓库的 Fine-grained token<input name="token" type="password" required autocomplete="off" placeholder="Contents: Read and write"></label><label>你自定的加密口令（至少12字符）<input name="password" type="password" minlength="12" required autocomplete="off" placeholder="每台设备使用相同口令；请另行妥善保存"></label><label class="checkline"><input type="checkbox" name="consent" required>我同意将加密学习档案同步到上述私有 GitHub 仓库。</label><div class="actions-row"><button class="primary" type="submit">解锁并同步</button><button type="button" class="quiet" data-action="disconnect">断开本页连接</button></div></form><details><summary>第一次连接与第二台设备怎么做？</summary><ol><li>在 GitHub 建一个<strong>私有</strong>仓库（默认 wanxiang-vault），不要使用公开代码仓库。</li><li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub Fine-grained tokens</a>。限定只访问该仓库，Repository permissions → Contents 设为 Read and write，设置有效期。</li><li>在手机和电脑各输入用户名、仓库、各自的窄权限令牌、同一个强口令。不要把令牌发给聊天助手。</li><li>云端已有数据时，口令必须匹配；不匹配会停止，不覆盖。数据合并后，再验证另一台设备显示相同进度。</li><li>同步是应用打开时的轮询，不是后台推送。手机锁屏或关闭后，回来再同步。首次访问需联网，加载后可离线记录。</li></ol></details><details><summary>同步安全边界</summary><p>使用 PBKDF2-SHA256（310,000次）派生密钥、AES-256-GCM 加密；GitHub Contents API 用 SHA 乐观并发控制，冲突后重新合并，最多重试4次。不自动强制覆盖。</p><p>密文长度、提交时间和仓库元数据仍可见。共享设备的本地浏览器存档未加密；不要在公用设备记录敏感材料。本产品未做独立安全审计，不应存密码、医疗或高度敏感资料。</p></details></section><div><section class="panel"><h2>新手指南</h2><p class="muted">从领取第一份委托到完成首次晋升。</p><button class="quiet compact" data-action="tutorial">重新阅读录用通知</button></section><section class="panel section-head-panel"><h2>AI 出题</h2><p class="muted">${director.connected()?'本页已设置 AI 服务。':'当前使用本地规则。也可从聊天助手领取委托链接。'}</p><button class="quiet compact" data-action="director-settings">${director.connected()?'管理 AI 服务':'连接 AI 服务'}</button></section><section class="panel section-head-panel"><h2>备份与恢复</h2><p class="muted">手机清理浏览器数据可能丢失本机记录。请定期导出独立加密备份，口令遗失无法恢复。</p><label>备份口令<input id="backup-password" type="password" minlength="12" autocomplete="off" placeholder="至少12字符"></label><div class="actions-row"><button class="primary" data-action="export">导出加密备份</button><label class="quiet compact" for="import-file">导入备份</label><input id="import-file" type="file" accept=".json,application/json" hidden></div><p class="save-note">导入只合并，不替换。当前 ${state.events.length} 条事件；没有上传附件原文。</p></section><section class="panel section-head-panel"><h2>安装到手机与电脑</h2><p class="install-help"><strong>iPhone / iPad</strong>：Safari 打开本站 → 分享 → 添加到主屏幕。</p><p class="install-help"><strong>Android / 电脑 Chrome</strong>：浏览器菜单 → 安装应用，或使用页面上的安装按钮。</p><p class="install-help">这是可安装的 PWA，不是 App Store 原生客户端。首次打开请在线，等页面缓存完成再离线使用。</p><button class="quiet compact" data-action="persist">请求保留本机存档</button></section><section class="panel section-head-panel"><h2>经验规则</h2><table class="numeric-table"><tr><th>成果</th><th>经验</th></tr>${Object.values(TASKS).map(item=>`<tr><td>${item.name}</td><td>${item.xp} XP${item.name==='专题'?' / 整卷':''}</td></tr>`).join('')}<tr><td>间隔复习</td><td>6 XP / 次，每卡最多3次</td></tr></table><p class="save-note">等级 50 封顶，之后的经验记为余韵。</p><details><summary>升级公式与晋升门槛</summary><p class="formula">1–10级：24+6×(L−1)<br>11–30级：84+4×(L−10)<br>31–49级：min(164+2×(L−30),180)</p><p>晋升需要累计经验和代表成果，下一阶条件可在职业页查看。课题四段各24，结题12，总计108。</p></details><p class="save-note">v${VERSION} · <a href="https://github.com/yiy1x/wanxiang-archive" target="_blank" rel="noopener noreferrer">GitHub 源码</a></p></section></div></div>`;}
+function settings(){
+  const config=storage.readConfig();
+  return `<div class="page-title"><h1>同步与设置</h1><p>你的档案，随身带走。</p></div>
+  <div class="settings-page">${cloud.panel()}
+    <details class="panel settings-detail" id="backup-settings"><summary>备份与恢复 <span>独立留一份档案</span></summary>
+      <p class="muted">导入只合并，不替换。备份口令由你保存，遗失无法恢复。</p>
+      <label>备份口令<input id="backup-password" type="password" minlength="12" autocomplete="off" placeholder="至少12字符"></label>
+      <div class="actions-row"><button class="primary" data-action="export">导出加密备份</button><label class="quiet compact" for="import-file">导入备份</label><input id="import-file" type="file" accept=".json,application/json" hidden></div>
+      <p class="save-note">本机 ${state.events.length} 条事件 · 清理浏览器前请备份</p>
+    </details>
+    <details class="panel settings-detail" id="game-settings"><summary>游戏与 AI <span>玩法、规则与出题服务</span></summary>
+      <h3>新手指南</h3><p class="muted">从领取第一份委托到完成首次晋升。</p><button class="quiet compact" data-action="tutorial">重新阅读录用通知</button>
+      <h3>AI 出题与成就识别</h3><p class="muted">${director.connected()?'本页已设置 AI 服务。':'当前使用本地规则，也可从聊天助手领取委托。'}</p><button class="quiet compact" data-action="director-settings">${director.connected()?'管理 AI 服务':'连接 AI 服务'}</button>
+      <h3>经验规则</h3><table class="numeric-table"><tr><th>成果</th><th>经验</th></tr>${Object.values(TASKS).map(item=>`<tr><td>${item.name}</td><td>${item.xp} XP${item.name==='专题'?' / 整卷':''}</td></tr>`).join('')}<tr><td>间隔复习</td><td>6 XP / 次，每卡最多3次</td></tr></table>
+      <p class="save-note">等级50封顶，之后经验记为余韵。晋升需要经验与代表成果。</p>
+    </details>
+    <details class="panel settings-detail" id="install-settings"><summary>安装到设备 <span>手机与电脑都能使用</span></summary>
+      <p class="install-help"><strong>iPhone / iPad</strong>：Safari打开本站 → 分享 → 添加到主屏幕。</p><p class="install-help"><strong>Android / 电脑Chrome</strong>：浏览器菜单 → 安装应用。</p><p class="install-help">首次在线加载后可离线使用，清理浏览器数据可能移除本机记录。</p><button class="quiet compact" data-action="persist">请求保留本机存档</button>
+    </details>
+    <details class="panel settings-detail" id="advanced-sync"><summary>高级：手动连接 <span>兼容原来的仓库令牌方式</span></summary>
+      <p class="muted">旧方式仅保留本页连接，不记住令牌。GitHub登录用户无需填写。</p><div class="notice">${esc(connection)}</div>
+      ${cloud.hasSession()?'<p class="muted">已在上方使用 GitHub 登录，不需要再填令牌。要切换连接方式，请先退出此设备。</p>':`<form id="sync-form"><div class="two-col"><label>GitHub 用户名<input name="owner" value="${esc(config.owner||'yiy1x')}" required autocomplete="off"></label><label>私有同步仓库<input name="repo" value="${esc(config.repo||'wanxiang-vault')}" required autocomplete="off"></label></div><label>仅此仓库的 Fine-grained token<input name="token" type="password" required autocomplete="off" placeholder="Contents: Read and write"></label><label>你自定的加密口令（至少12字符）<input name="password" type="password" minlength="12" required autocomplete="off" placeholder="每台设备使用相同口令"></label><label class="checkline"><input type="checkbox" name="consent" required>我同意将加密学习档案同步到上述私有 GitHub 仓库。</label><div class="actions-row"><button class="primary" type="submit">解锁并同步</button><button type="button" class="quiet" data-action="disconnect">断开本页连接</button></div></form>`}
+      <p class="save-note">仅限私有库的窄权限令牌。正文先在本机加密，GitHub收到密文；令牌和口令不持久保存。</p>
+      <p class="save-note"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">创建 Fine-grained token</a> · 仅选择存档库，Contents: Read and write。</p>
+    </details>
+    <p class="settings-version">v${VERSION} · <a href="https://github.com/yiy1x/wanxiang-archive" target="_blank" rel="noopener noreferrer">GitHub 源码</a></p>
+  </div>`;
+}
 function render(){
   page=location.hash.slice(1)||'explore';
   if(!['explore','character','knowledge','achievements','settings'].includes(page))page='explore';
@@ -243,7 +283,7 @@ async function handleAction(button){
   if(action==='undo')confirm('撤销只移除这一次经验和收获；后续依赖此成果的阶段、复习及成就会暂时失效。记录保留在事件历史中，可重新提交。',async()=>{const event=view().slots.get(`${id}:${button.dataset.slot}`);await commit('slot.put',{...event.data,active:false});byId('detail-dialog').close();toast('已撤销该结算，没有删除其他探索。');});
   if(action==='archive'){const task=view().tasks.find(item=>item.id===id);const {event,...data}=task;await commit('task.put',{...data,archived:!task.archived});byId('detail-dialog').close();toast(task.archived?'已移回探索台。':'已归档，经验与知识仍保留。');}
   if(action==='revoke-proof')confirm('撤回这枚成就的证据。保留任务经验，重新核对职业晋升。',async()=>{const event=view().proofReady.get(id);if(!event)return;await commit('proof.put',{code:id,taskId:event.data.taskId,note:event.data.note.slice(0,4000),active:false});byId('detail-dialog').close();toast('已撤回，可在有新证据后重新记录。');});
-  if(action==='disconnect'){syncClient?.close();syncClient=null;syncQueued=false;clearTimeout(syncTimer);status('已断开同步');render();toast('已断开本页连接，远端存档未删除。');}
+  if(action==='disconnect'){if(cloud.hasSession())throw new Error('请在云存档卡片中退出此设备。');syncClient?.close();syncClient=null;syncQueued=false;clearTimeout(syncTimer);status('已断开同步');render();toast('已断开本页连接，远端存档未删除。');}
   if(action==='export'){const password=byId('backup-password').value;if(password.length<12)throw new Error('先填写至少12字符的备份口令。');download(`万象档案-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(await encrypt(state,password)));toast('加密备份已导出，请妥善保存口令。');}
   if(action==='persist'){const persisted=await navigator.storage?.persist?.();toast(persisted?'浏览器已允许持久存储，仍建议另存备份。':'浏览器未授予持久存储，请定期备份。');}
   if(action==='rescue')download('万象档案-原始存档.json',storage.rawBackup());
@@ -272,7 +312,7 @@ byId('complete-form').addEventListener('submit',async event=>{
 });
 byId('proof-form').addEventListener('submit',async event=>{event.preventDefault();const button=event.target.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;try{const form=new FormData(event.target),note=form.get('note').trim();if(note.length<4)throw new Error('请说明成果与条件的对应关系。');await commit('proof.put',{code:proofContext,taskId:form.get('taskId'),note,active:true});byId('proof-dialog').close();toast(view().awards.has(proofContext)?'成就已点亮。':'代表成果已保存，积累达标后会自动晋升。');}catch(error){describeError(error);}finally{button.disabled=false;}});
 byId('confirm-form').addEventListener('submit',async event=>{event.preventDefault();byId('confirm-dialog').close();try{await confirmAction?.();}catch(error){describeError(error);}finally{confirmAction=null;}});
-document.addEventListener('submit',event=>{if(event.target.id!=='sync-form')return;event.preventDefault();const form=new FormData(event.target),config={owner:form.get('owner').trim(),repo:form.get('repo').trim(),token:form.get('token').trim(),password:form.get('password')};try{const next=new GitHubSync(config);storage.writeConfig(config);syncClient?.close();syncClient=next;event.target.elements.token.value='';event.target.elements.password.value='';event.target.querySelector('input[type=checkbox]').checked=false;synchronize();}catch(error){describeError(error);}});
+document.addEventListener('submit',event=>{if(event.target.id!=='sync-form')return;event.preventDefault();const form=new FormData(event.target),config={owner:form.get('owner').trim(),repo:form.get('repo').trim(),token:form.get('token').trim(),password:form.get('password')};try{if(cloud.hasSession())throw new Error('请先退出 GitHub 登录，再使用手动连接。');cloud.stop();const next=new GitHubSync(config);storage.writeConfig(config);syncClient?.close();syncClient=next;event.target.elements.token.value='';event.target.elements.password.value='';event.target.querySelector('input[type=checkbox]').checked=false;synchronize();}catch(error){describeError(error);}});
 document.addEventListener('change',async event=>{if(event.target.id!=='import-file')return;try{const file=event.target.files[0];if(!file)return;if(file.size>12000000)throw new Error('备份过大，当前最多支持12MB。');const password=byId('backup-password').value;if(password.length<12)throw new Error('请先填写备份口令。');const imported=validate(await decrypt(JSON.parse(await file.text()),password));const count=imported.events.length;confirm(`将合并 ${count} 条加密备份事件；不会替换或删除当前记录。是否继续？`,async()=>{state=await storage.combine(imported);render();scheduleSync();toast('备份合并完成。');});}catch(error){describeError(error);}event.target.value='';});
 document.addEventListener('input',event=>{if(!['knowledge-search','achievement-search'].includes(event.target.id))return;search=event.target.value;if(!event.isComposing)render();});
 byId('sync-now').addEventListener('click',synchronize);
@@ -302,5 +342,11 @@ const director=setupDirector({
   manual:newTask,toast,confirm,refresh:render,
 });
 const game=setupGame({view,commit,render,director,toast,confirm,openComplete,newTask});
+const cloud=setupCloud({
+  setClient:next=>{syncClient?.close();syncClient=next;clearTimeout(syncTimer);},
+  stopSync:()=>{syncClient?.close();syncClient=null;syncQueued=false;clearTimeout(syncTimer);},
+  isCurrent:client=>client===syncClient,manualConnection:()=>syncClient instanceof GitHubSync?connection:'',synchronize,status,toast,render,
+});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存尚未就绪。'));
 fillOptions();route();status(navigator.onLine?'本机存档':'离线 · 本机存档');
+if(!fatal)cloud.init().catch(describeError);

@@ -20,10 +20,18 @@ jobs:
       - run: npm test
       - run: npm run simulate
       - run: npm run build
+        env:
+          WANXIANG_CLOUD_ORIGIN: ${{ vars.WANXIANG_CLOUD_ORIGIN }}
       - name: Install isolated browser test tools
         run: |
-          npm install --no-save --package-lock=false playwright@1.62.1
+          npm install --no-save --package-lock=false playwright@1.62.1 wrangler@4.169.1
           npx playwright install --with-deps --only-shell chromium
+      - name: Verify Cloudflare runtime without live credentials
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          npx wrangler deploy --dry-run --config cloud/wrangler.toml --outdir "$PWD/.local/worker-build"
+          node scripts/worker-smoke.mjs
       - name: Verify desktop, phone, offline and AI task flows
         timeout-minutes: 5
         run: |
@@ -36,6 +44,9 @@ jobs:
           npm run test:director
           npm run test:game
           npm run test:board
+          npm run test:cloud
+          npm run test:cloud-soak
+          npm run test:offline -- --dist
           node scripts/update-smoke.mjs
           node scripts/library-smoke.mjs
       - uses: actions/upload-pages-artifact@v3

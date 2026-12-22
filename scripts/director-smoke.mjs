@@ -88,10 +88,10 @@ try{
     await page.locator('#director-dialog').waitFor({state:'hidden'});
     assert.equal(await page.locator('.task-card').count(),1);
     assert.equal(await page.locator('#other-quests .quest-row').count(),1);
-    await page.locator('a[href="#settings"]').click();await page.locator('#sync-form').waitFor();
+    await page.locator('a[href="#settings"]').click();await page.locator('#advanced-sync>summary').click();await page.locator('#sync-form').waitFor();
     const token=page.locator('#sync-form [name=token]');
     await token.fill('synthetic-sync-token');
-    await page.locator('#backup-password').fill('synthetic-backup-password');
+    await page.locator('#backup-settings>summary').click();await page.locator('#backup-password').fill('synthetic-backup-password');
     await token.focus();await token.evaluate(element=>element.setSelectionRange(2,5));
     await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
     assert.equal(await token.inputValue(),'synthetic-sync-token');

@@ -15,6 +15,7 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./game.css">
+  <link rel="stylesheet" href="./cloud.css">
 </head>
 <body>
   <a class="skip" href="#main">跳到内容</a>
@@ -28,7 +29,7 @@
       <a href="#settings" data-page="settings"><span aria-hidden="true">⇄</span>同步与设置</a>
     </nav>
     <div class="side-note" aria-hidden="true"><span class="small-orbit">✧</span></div>
-    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.4.0</small></footer>
+    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.5.0</small></footer>
   </aside>
   <div class="workspace">
     <header class="topbar"><span id="page-caption">探索台</span><div class="status-controls"><span id="connection-status" role="status">离线优先</span><button class="quiet compact" id="sync-now">同步</button><button class="primary compact" data-action="new">＋ 新探索</button></div></header>
@@ -113,6 +114,16 @@
     <details class="disclosure"><summary>用当前聊天中的 AI 鉴定</summary><p class="muted">复制请求给聊天助手，再粘贴完整 JSON。请求包含本次笔记与来源。</p><button class="quiet compact" id="review-copy" type="button">复制评审请求</button><label>AI 返回的评审<textarea id="review-import" rows="3" maxlength="24000" placeholder='{"summary":"…","suggestions":[]}'></textarea></label><button class="quiet compact" id="review-import-button" type="button">预览识别结果</button></details>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="cloud-service-dialog" aria-labelledby="cloud-service-title">
+    <form id="cloud-service-form"><div class="dialog-head"><h2 id="cloud-service-title">启用 GitHub 登录</h2><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
+      <p class="muted">网站需要一次性部署登录服务，之后就能直接用 GitHub 登录，不用再填写令牌。模型服务与登录服务不是同一个地址。</p>
+      <p><a href="https://github.com/yiy1x/wanxiang-archive/blob/main/docs/CLOUD-LOGIN.md" target="_blank" rel="noopener noreferrer">查看一次性启用指南</a></p>
+      <label>已有登录服务？<input name="origin" type="url" required autocomplete="off" placeholder="https://wanxiang-cloud.你的账号.workers.dev"></label>
+      <p class="muted">只连接自己的服务，GitHub授权与加密存档会经过这里；存档口令不会发送给服务。</p>
+      <div class="dialog-actions"><button type="button" class="quiet" data-close>继续本机探索</button><button type="submit" class="primary">保存服务地址</button></div>
+    </form>
+  </dialog>
+  <dialog id="cloud-forget-dialog" aria-labelledby="cloud-forget-title"><h2 id="cloud-forget-title">退出这台设备？</h2><p>移除此浏览器保存的登录与解锁信息，撤销当前云端会话。本机学习记录、其他设备和云存档都保留。</p><div class="dialog-actions"><button class="quiet" data-close>取消</button><button class="primary" id="cloud-forget-confirm">退出并忘记</button></div></dialog>
   <noscript>万象档案需要 JavaScript 来保存本地进度。请在浏览器设置中启用。</noscript>
   <script type="module" src="./js/app.js"></script>
 </body>

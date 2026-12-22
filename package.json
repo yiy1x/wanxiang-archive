@@ -1,6 +1,6 @@
 {
   "name": "wanxiang-archive",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,12 @@
     "test:director": "node scripts/director-smoke.mjs",
     "test:game": "node scripts/game-smoke.mjs",
     "test:board": "node scripts/board-smoke.mjs",
+    "test:cloud": "node scripts/cloud-smoke.mjs",
+    "test:cloud-soak": "node scripts/cloud-soak.mjs",
+    "test:offline": "node scripts/offline-smoke.mjs",
+    "test:hour": "node scripts/cloud-hour.mjs",
+    "cloud:setup": "node scripts/setup-cloud.mjs",
     "test:soak": "node scripts/soak.mjs"
   },
-  "engines": { "node": ">=22" }
+  "engines": { "node": ">=22.13.0" }
 }

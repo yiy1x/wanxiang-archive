@@ -6,6 +6,7 @@ const APP_SHELL = [
   './index.html',
   './styles.css',
   './game.css',
+  './cloud.css',
   './manifest.webmanifest',
   './assets/icon.svg',
   './assets/observatory.svg',
@@ -24,6 +25,10 @@ const APP_SHELL = [
   './js/game.js',
   './js/game-ui.js',
   './js/review.js',
+  './js/cloud-config.js',
+  './js/cloud-client.js',
+  './js/cloud-ui.js',
+  './js/trusted-device.js',
 ];
 
 self.addEventListener('install', (event) => {

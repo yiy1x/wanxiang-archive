@@ -56,6 +56,7 @@ await first.locator('#proof-dialog').waitFor({state:'hidden'});
 assert.equal(await first.locator('.achievement.earned').count(),2);
 const connect=async(page,password='synthetic-strong-password')=>{
   await page.getByRole('link',{name:'同步与设置',exact:true}).click();
+  if(!(await page.locator('#advanced-sync').evaluate(element=>element.open)))await page.locator('#advanced-sync>summary').click();
   await page.getByLabel('GitHub 用户名',{exact:true}).fill('synthetic-user');
   await page.getByLabel('私有同步仓库',{exact:true}).fill('synthetic-vault');
   await page.getByLabel('仅此仓库的 Fine-grained token').fill('not-a-real-token');
@@ -98,6 +99,7 @@ await first.getByRole('link',{name:'成就录',exact:true}).click();
 await first.locator('.achievement').first().waitFor();
 assert.equal(await first.locator('.achievement.earned').count(),1);
 await second.getByRole('link',{name:'同步与设置',exact:true}).click();
+if(!(await second.locator('#advanced-sync').evaluate(element=>element.open)))await second.locator('#advanced-sync>summary').click();
 await second.getByRole('button',{name:'断开本页连接',exact:true}).click();
 for(const name of ['探索台','职业','知识图鉴','成就录','同步与设置']){
   await second.getByRole('link',{name,exact:true}).click();

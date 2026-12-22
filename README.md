@@ -4,9 +4,15 @@
 
 [打开应用](https://yiy1x.github.io/wanxiang-archive/) · [数值与参考](docs/NUMERICS-RESEARCH.md) · [验证与限制](docs/VERIFICATION.md)
 
-[本轮两小时测试报告](docs/TEST-WINDOW-2026-12-22.md)：59项自动测试、5组浏览器验收；持续双标签测试237轮、948事件一致。实测范围与未完成的真实模型/真机验证分开记录。
+[完整验证记录](docs/VERIFICATION.md) · [此前两小时测试报告](docs/TEST-WINDOW-2026-12-22.md)。真实账号授权、隔离模拟、内核测试与手机真机验证分别记录，不将模拟成功当成正式连接。
 
-## v1.4：一次只面对一个下一步
+## v1.5：GitHub 登录与自动云存档
+
+新增 GitHub App 登录、可信设备解锁、自动同步与退出设备。无需手动创建/输入GitHub令牌；云端仍只保存加密档案，兼容旧存档。主设置页只展示云存档状态，备份、规则与旧令牌方式收起。
+
+**真实登录需要一次性注册自有GitHub App并部署独立后端。** 页面和服务代码已实现，但不会由GitHub Pages自动产生账号或服务。管理员向导见 [启用云存档](docs/CLOUD-LOGIN.md)。本人完成后，手机/电脑首次登录各解锁一次，勾选信任设备后自动恢复，最长30天。
+
+### v1.4：一次只面对一个下一步
 
 委托簿默认只有一张当前任务或推荐任务。其他任务收进「切换探索」，支线、晋升、融合和到期复习收进「换个方向」。任务不会被删除，核心目标与奖励始终可见。
 
@@ -62,13 +68,17 @@
 
 ### 手机与电脑同步
 
+推荐使用新GitHub登录：[一次性启用指南](docs/CLOUD-LOGIN.md)。首次同账号登录、输入同一个存档口令；只在自己的设备选择信任。后续自动同步，不用重复填写令牌。尚未配置服务时仍可本机使用。
+
+原手动方式保留在「高级：手动连接」：
+
 1. 准备独立**私有仓库**（例如 `wanxiang-vault`）。
 2. 在 GitHub 创建 Fine-grained token，仅选择该仓库，Contents 设置 Read and write，设置有效期。**不要使用拥有全部仓库权限的旧令牌。**
 3. 在应用「同步与设置」输入用户名、私有仓库名、令牌和至少12字符的强口令。
 4. 第二台设备输入相同仓库与口令；令牌可以每台设备不同，但都仅限该仓库。
 5. 页面打开时，提交后同步、每60秒检查、回到前台再检查。关闭或锁屏时不承诺后台同步。
 
-令牌与口令只驻留内存，不写入浏览器存储、导出或Git。关闭页面后重新输入。口令遗失无法恢复；另存加密备份并保管口令。**第一次授权必须本人完成，应用不会自动提取电脑CLI的广权限令牌。**
+手动方式的令牌与口令只驻留内存，关闭页面后重新输入。新登录方式把GitHub token留在服务端；可信设备只保存WebCrypto解锁密钥和包装后的本应用会话。两者都不把口令明文写进localStorage、导出或Git。同源脚本/设备访问者仍可能调用可信密钥；共享设备不要记住。口令遗失无法恢复；另存加密备份并保管口令。**第一次授权必须本人完成，应用不会自动提取电脑CLI的广权限令牌。**
 
 ### 安装与离线
 
@@ -91,7 +101,7 @@
 
 ## 本地运行
 
-Node.js 22+，无运行时第三方依赖，无须 `npm install`：
+Node.js 22.13+，无运行时第三方依赖，无须 `npm install`：
 
 ```sh
 npm test
@@ -109,12 +119,18 @@ npm start
 - `app/js/director.js`、`director-ui.js`：意图编排、预览、外部委托、取消及固定奖励。
 - `scripts/director-server.mjs`：可选 OpenAI Responses API 服务桥接，默认未配置模型。
 - `app/js/crypto.js`、`sync.js`：加密与GitHub同步；不含凭证。
+- `app/js/cloud-client.js`、`cloud-ui.js`、`trusted-device.js`：登录、自动同步和可信设备。
+- `cloud/`：固定账号/私有库的GitHub App代理，服务端加密会话，Cloudflare部署定义。
+- `scripts/setup-cloud.mjs`：仅回环运行的一次性注册/部署向导；实际授权需本人操作。
 - `tests/`：数值、撤销、并发、错误口令等自动测试。
 - `scripts/browser-smoke.mjs`：独立桌面/手机浏览器验收，含加密同步模拟、错误口令和离线刷新；只允许本地站点。
 - `scripts/friendly-smoke.mjs`：新档、中期、后期、满阶档案的渐进展示与移动布局验收，不写入正式云端。
 - `scripts/director-smoke.mjs`：320/390/1366屏宽、规则/模拟模型、异常奖励、取消与外部链接。
 - `scripts/game-smoke.mjs`：录用、指南、四象、委托、结算、评审授权/引用、首次晋升和融合三屏宽验收。
 - `scripts/board-smoke.mjs`：五种存档×四屏宽、单一下一步、任务切换、焦点/折叠保留、归档回退与离线进度。
+- `scripts/cloud-smoke.mjs`、`worker-smoke.mjs`：模拟OAuth、两设备加密同步、设备信任、过期/撤销及真实本地Workerd+SQLite。
+- `scripts/cloud-soak.mjs`：独立设备、真实回环HTTP和SQLite、并发冲突、断网恢复、令牌刷新；支持Chromium/WebKit/Firefox。
+- `tests/setup.test.mjs`：隔离的本机启用向导全链路，替身命令验证注册、授权入口、失败重试及部署参数，不执行真实部署。
 - `scripts/board-metrics.mjs`：隔离存档的默认文字量、操作数和截图对照，不采集真实用户行为。
 - `scripts/soak.mjs`：隔离双标签持续并发、断网、重载；只写生成的测试记录。
 - `docs/`：原始假设、机制对照、验证记录。
