@@ -2,7 +2,7 @@ import { merge, validate } from './engine.js';
 import { encrypt, decrypt, toBase64, fromBase64 } from './crypto.js';
 const encoder=new TextEncoder(),decoder=new TextDecoder();
 export class GitHubSync {
-  constructor({owner,repo,token,password,fetcher=fetch,path='save.v1.enc.json'}) {
+  constructor({owner,repo,token,password,fetcher=globalThis.fetch.bind(globalThis),path='save.v1.enc.json'}) {
     if(!/^[a-zA-Z0-9-]+$/.test(owner)||!/^[\w.-]+$/.test(repo)||repo==='.'||repo==='..') throw new Error('仓库格式不正确。');
     if(password.length<12||!token.trim()) throw new Error('需要 GitHub 令牌和至少12字符的加密口令。');
     this.owner=owner;this.repo=repo;this.token=token;this.password=password;this.fetcher=fetcher;this.path=path;

@@ -20,6 +20,14 @@
 - 恢复默认桌面视口，首屏角色环、任务入口、模板、成就页均可读。浏览器日志未见错误。
 - 手机真机安装和Safari离线生命周期尚未实测，移动视口不等同于真机验收。
 
+### 发布后的追加验收
+
+运行隔离的 headless Chromium 桌面与手机上下文，完成首条见闻、成就证据提交、两份客户端的加密同步（请求由测试服务拦截）、手机新增后桌面拉取、错误口令不覆盖、撤销结算、五页手机零溢出、断网刷新、离线创建与再次刷新保留。无页面JavaScript错误。
+
+这轮发现并修复了浏览器原生 `fetch` 的调用绑定问题；同时将Service Worker的缓存读取和清理限定在万象档案的命名与作用域，不触碰同一GitHub Pages域名下其他应用的缓存。
+
+复算方式：先 `npm start`，安装开发测试用的Playwright后运行 `npm run test:browser`。可用 `PLAYWRIGHT_MODULE` 指定已有包位置，`CHROMIUM_PATH` 指定已有Chromium，`APP_URL` 只允许本地测试地址。运行依赖仍为零，Playwright不是应用运行依赖。实际GitHub私有库协议往返验证与浏览器模拟验证是两项不同测试。
+
 ## 同步状态需诚实区分
 
 - 已运行 `scripts/live-sync-smoke.mjs` 在新建私有仓库 `yiy1x/wanxiang-vault` 的 `verification/synthetic-sync.v1.enc.json` 完成两份独立客户端的真实 GitHub Contents API 加密上传、拉取与增量合并验证；云端仅存密文，未写入任何个人学习或医疗数据。

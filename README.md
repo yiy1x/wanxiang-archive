@@ -67,4 +67,5 @@ npm start
 - `app/js/catalog.js`：职业、数值、任务和60枚徽章。
 - `app/js/crypto.js`、`sync.js`：加密与GitHub同步；不含凭证。
 - `tests/`：数值、撤销、并发、错误口令等自动测试。
+- `scripts/browser-smoke.mjs`：独立桌面/手机浏览器验收，含加密同步模拟、错误口令和离线刷新；只允许本地站点。
 - `docs/`：原始假设、机制对照、验证记录。
