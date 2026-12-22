@@ -14,6 +14,7 @@
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./game.css">
 </head>
 <body>
   <a class="skip" href="#main">跳到内容</a>
@@ -27,7 +28,7 @@
       <a href="#settings" data-page="settings"><span aria-hidden="true">⇄</span>同步与设置</a>
     </nav>
     <div class="side-note" aria-hidden="true"><span class="small-orbit">✧</span></div>
-    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.2.0</small></footer>
+    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.3.0</small></footer>
   </aside>
   <div class="workspace">
     <header class="topbar"><span id="page-caption">探索台</span><div class="status-controls"><span id="connection-status" role="status">离线优先</span><button class="quiet compact" id="sync-now">同步</button><button class="primary compact" data-action="new">＋ 新探索</button></div></header>
@@ -91,6 +92,26 @@
   </dialog>
   <dialog id="detail-dialog" aria-labelledby="detail-title"><div id="detail-content"></div></dialog>
   <dialog id="confirm-dialog" aria-labelledby="confirm-title"><form id="confirm-form"><h2 id="confirm-title">确认修改</h2><p id="confirm-message"></p><div class="dialog-actions"><button type="button" class="quiet" data-close>取消</button><button class="primary" type="submit">确认</button></div></form></dialog>
+  <dialog id="tutorial-dialog" aria-labelledby="tutorial-title" class="letter-dialog">
+    <div class="dialog-head"><span class="letter-from">万象档案馆 · 新人事务处</span><button class="icon-button" data-close aria-label="关闭">×</button></div>
+    <div class="archive-seal" aria-hidden="true">象</div><h2 id="tutorial-title">你的录用通知</h2>
+    <p class="letter-copy">档案馆还缺一双好奇的眼睛。<br>从一个真实的问题出发，把你的发现留在这里。</p>
+    <ol class="tutorial-map"><li><strong>领取委托</strong><span>说一句想弄懂什么</span></li><li><strong>带回发现</strong><span>找资料、做尝试，留下自己的理解</span></li><li><strong>收获印记</strong><span>结算经验，点亮成就</span></li><li><strong>走向观测者</strong><span>核对两份独立来源，完成首次晋升</span></li></ol>
+    <form id="tutorial-form"><label>你的第一个问题<input name="topic" maxlength="160" required placeholder="例如：Agent 长期记忆是什么？"></label><div class="dialog-actions"><button class="quiet" type="button" id="tutorial-dismiss">自由探索</button><button class="primary" type="submit">接受任命</button></div></form>
+  </dialog>
+  <dialog id="settlement-dialog" aria-labelledby="settlement-title" class="settlement-dialog">
+    <div class="dialog-head"><span class="letter-from">万象档案馆 · 探索回执</span><button class="icon-button" data-close aria-label="关闭">×</button></div>
+    <div class="settlement-emblem" aria-hidden="true">✧</div><h2 id="settlement-title">探索完成</h2><p id="settlement-task"></p>
+    <div id="settlement-gains"></div><div id="settlement-badges"></div><div id="settlement-next"></div>
+    <div class="dialog-actions"><button class="quiet" type="button" id="settlement-review">识别更多成就</button><button class="primary" type="button" id="settlement-continue">继续旅程</button></div>
+  </dialog>
+  <dialog id="review-dialog" aria-labelledby="review-title" class="review-dialog">
+    <div class="dialog-head"><div><span class="letter-from">成果鉴定</span><h2 id="review-title">让 AI 找找成就线索</h2></div><button class="icon-button" data-close aria-label="关闭">×</button></div>
+    <p id="review-context" class="muted"></p><details class="disclosure"><summary>本次提交的成果</summary><p id="review-note" class="detail-note"></p></details>
+    <div class="actions-row review-controls"><button class="primary" id="review-send" type="button">请 AI 识别</button><button class="quiet" id="review-connect" type="button">连接服务</button></div>
+    <p id="review-status" role="status"></p><div id="review-results"></div>
+    <details class="disclosure"><summary>用当前聊天中的 AI 鉴定</summary><p class="muted">复制请求给聊天助手，再粘贴完整 JSON。请求包含本次笔记与来源。</p><button class="quiet compact" id="review-copy" type="button">复制评审请求</button><label>AI 返回的评审<textarea id="review-import" rows="3" maxlength="24000" placeholder='{"summary":"…","suggestions":[]}'></textarea></label><button class="quiet compact" id="review-import-button" type="button">预览识别结果</button></details>
+  </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript>万象档案需要 JavaScript 来保存本地进度。请在浏览器设置中启用。</noscript>
   <script type="module" src="./js/app.js"></script>

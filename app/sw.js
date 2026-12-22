@@ -5,9 +5,11 @@ const APP_SHELL = [
   './',
   './index.html',
   './styles.css',
+  './game.css',
   './manifest.webmanifest',
   './assets/icon.svg',
   './assets/observatory.svg',
+  './assets/skyline.svg',
   './assets/icon-192.png',
   './assets/icon-512.png',
   './js/catalog.js',
@@ -19,6 +21,9 @@ const APP_SHELL = [
   './js/presentation.js',
   './js/director.js',
   './js/director-ui.js',
+  './js/game.js',
+  './js/game-ui.js',
+  './js/review.js',
 ];
 
 self.addEventListener('install', (event) => {

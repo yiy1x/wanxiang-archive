@@ -7,7 +7,7 @@ export function setupDirector({createTask,manual,toast,confirm,refresh}) {
   const idea=element('director-idea'),preview=element('director-preview'),accept=element('director-accept');
   const local=element('director-rule'),ai=element('director-ai'),input=element('director-import');
   const connect=element('director-connect-form');
-  let draft=null,connection=null,active=null,template=null;
+  let draft=null,connection=null,active=null,template=null,resumeComposer=true;
 
   function controls(){
     local.className=connection?'quiet':'primary';
@@ -48,7 +48,8 @@ export function setupDirector({createTask,manual,toast,confirm,refresh}) {
     try{display(parseQuest(raw),'外部委托');}
     catch(error){toast(error.message,true);}
   }
-  function showSettings(){
+  function showSettings({compose=true}={}){
+    resumeComposer=compose;
     connect.reset();
     connect.elements.endpoint.value=connection?.endpoint||(['127.0.0.1','localhost'].includes(location.hostname)?`${location.origin}/api/director`:'');
     element('director-disconnect').hidden=!connection;
@@ -115,12 +116,12 @@ export function setupDirector({createTask,manual,toast,confirm,refresh}) {
       const token=connect.elements.token.value.trim();
       if(/^(sk-|github_pat_|gh[pousr]_)/i.test(token))throw new Error('这里只能填写桥接口令。');
       if(token&&!/^[\x21-\x7e]{16,256}$/.test(token))throw new Error('桥接口令需为 16–256 位可见英文字符。');
-      connection={endpoint,token};connect.elements.token.value='';invalidate();settings.close();refresh();toast('已设置服务，首次出题时验证连接。');
-      if(!dialog.open)open();
+      connection={endpoint,token};connect.elements.token.value='';invalidate();settings.close();refresh();document.dispatchEvent(new Event('director-connection-changed'));toast('已设置服务，首次出题时验证连接。');
+      if(!dialog.open&&resumeComposer)open();
     }catch(error){toast(error.message,true);}
   });
   element('director-disconnect').addEventListener('click',()=>{
-    connection=null;invalidate();settings.close();refresh();toast('AI 服务已断开。');
+    connection=null;invalidate();settings.close();refresh();document.dispatchEvent(new Event('director-connection-changed'));toast('AI 服务已断开。');
   });
-  return {open,settings:showSettings,connected:()=>Boolean(connection),receive:raw=>{open();importQuest(raw);}};
+  return {open,settings:showSettings,connected:()=>Boolean(connection),connection:()=>connection?{...connection}:null,receive:raw=>{open();importQuest(raw);}};
 }

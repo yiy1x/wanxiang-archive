@@ -68,6 +68,7 @@ try{
   await page.getByLabel('自己的理解 / 结果 / 尚不确定的地方').fill('这一卷只比较两个方法，明确了时间截止与边界。');
   await page.getByRole('button',{name:'保存并结算',exact:true}).click();
   await page.locator('#complete-dialog').waitFor({state:'hidden'});
+  await page.locator('#settlement-dialog [data-close]').click();
   await page.getByRole('button',{name:'资料与来源',exact:true}).click();
   assert.match(await page.locator('#complete-goal').innerText(),/原始资料/);
   await page.locator('#complete-dialog [data-close]').first().click();

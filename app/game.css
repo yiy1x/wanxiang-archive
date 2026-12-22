@@ -1,0 +1,76 @@
+:root{--brass:#b89554;--night:#163b50;--mist:#e6edf0;--seal:#376e70}
+.hero{display:flex;align-items:center;background:#112b42 url('./assets/skyline.svg') right center/cover no-repeat;color:#f5f3e9;border:1px solid #456476;border-radius:18px 18px 0 0;position:relative;box-shadow:0 10px 25px #15374916;padding:25px 34px;min-height:216px}
+.hero:before{content:"";position:absolute;inset:9px;border:1px solid #d2b77b35;pointer-events:none;border-radius:10px 10px 0 0}
+.hero .rank-next,.hero .level small{color:#c8d8df}
+.sky-profile{position:relative;z-index:1}.hero .sky-profile h1{margin:0 0 12px 6px;font-size:14px;letter-spacing:.12em;color:#e7cf99;font-weight:500}.sky-profile h1 span{font-size:11px;margin-left:8px;border-left:1px solid #72838c;padding-left:10px;color:#c3d8df}
+.hero .profile-orbit{gap:24px;justify-content:flex-start;border:0;padding:0}.hero .orbit-art{height:112px;width:112px}
+.hero .rank-name{font:30px "Songti SC","Noto Serif CJK SC",serif;color:#f9edca;letter-spacing:.07em}
+.hero .orbit-art:after{content:"";position:absolute;inset:19px;border:1px solid #d9bc7866;transform:rotate(45deg);pointer-events:none}
+.hero .orbit-art circle:first-child{stroke:#39576a}.hero .orbit-art circle:nth-child(2){stroke:#eac477}.hero .orbit-art circle:nth-child(3){stroke:#99b6b9}.hero .orbit-art path{stroke:#eac477}
+.hero progress{accent-color:#d8ba7a}.hero progress::-webkit-progress-bar{background:#456478}.hero progress::-webkit-progress-value{background:#efcc80}
+.hero-career{position:absolute;right:22px;bottom:18px;border:0;background:#0a223aa6;color:#ffebbb;padding:7px 12px;font-size:12px;border-radius:4px}
+.hero .xp-line{color:#cfdee5}
+.hero .rank-next{display:block}
+.stat-ribbon{display:grid;grid-template-columns:repeat(4,1fr);align-items:center;width:100%;background:#fff;border:1px solid #d5dfe2;border-radius:0 0 14px 14px;padding:17px 0;color:var(--night);box-shadow:0 6px 12px #14344905}
+.stat-ribbon>span{display:flex;gap:12px;align-items:center;justify-content:center;font-size:14px}.stat-ribbon>span+span{border-left:1px solid #d7e1e6}.stat-ribbon i{font-size:20px;font-style:normal;color:var(--seal)}.stat-ribbon b{font:24px Georgia,serif}.stat-ribbon:hover{background:#fbfdfd}
+.stat-ribbon [data-attribute=reason] i{color:#495f98}.stat-ribbon [data-attribute=craft] i{color:#94662b}.stat-ribbon [data-attribute=spark] i{color:#895e8c}
+.current-quests .task-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr))}.current-quests .task-list>details{grid-column:1/-1}.current-quests .task-card{min-width:0;overflow-wrap:anywhere}
+.attribute-panel{padding:19px 23px 20px;background:#fefefd;border:1px solid var(--line);border-top:0;border-radius:0 0 14px 14px}
+.attribute-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;gap:10px}
+.attribute-heading h2{font-size:17px;color:var(--night)}
+.attribute-heading>span{font-size:11px;color:var(--muted)}
+.attribute-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+.attribute{display:grid;grid-template-columns:29px 1fr;gap:8px;min-width:0}
+.attribute-icon{color:var(--seal);font-size:24px;line-height:1.5}
+.attribute-label{display:flex;justify-content:space-between;align-items:baseline;gap:5px}
+.attribute-label strong{font-weight:500;font-size:13px}
+.attribute-label b{font:23px Georgia,serif;color:var(--night)}
+.attribute-label small{font:10px "Avenir Next",sans-serif;color:var(--muted)}
+.attribute progress{height:3px;width:100%;margin:6px 0 2px;accent-color:var(--brass)}
+.attribute-hint{font-size:10px;line-height:1.5;color:var(--muted);display:block}
+.invitation{margin-top:24px;padding:22px 25px;border:1px solid #d5c5a4;border-left:3px solid var(--brass);background:#fbf8f1;display:flex;align-items:center;gap:20px}
+.invitation-mark{font-size:34px;color:#96733a}
+.invitation>div{flex:1}.invitation h2{font-size:19px;margin:5px 0}.invitation p{font-size:13px;color:var(--muted)}
+.letter-from{color:#7a6138;font-size:12px;letter-spacing:.08em}
+.tutorial-strip{display:flex;align-items:center;gap:16px;padding:16px 20px;border:1px solid #b4ccd7;background:#eaf2f5;margin-top:20px;border-radius:6px}
+.tutorial-strip>div{flex:1}.tutorial-strip strong{font-size:14px}.tutorial-strip p{font-size:12px;color:var(--muted);margin-top:4px}
+.tutorial-number{font:32px Georgia,serif;color:var(--blue)}.tutorial-number small{font-size:13px;color:var(--muted)}
+.tutorial-strip.completed{background:#edf5f0;border-color:#c5d9cf}.tutorial-strip.completed>span{font-size:30px;color:var(--green)}
+.quest-board .section-head{margin-top:28px}.quest-board .section-head h2{font-size:23px}.quest-board .section-head p{font-size:12px;margin-top:4px}
+.quest-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.quest-card{display:flex;flex-direction:column;min-width:0;background:white;border:1px solid #cbd7de;border-top:3px solid #668d9f;border-radius:3px 3px 10px 10px;padding:16px 17px;transition:border-color .15s}
+.quest-card:hover{border-color:#547f93}.quest-category{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#4b7284;margin-bottom:12px}.quest-category>span:last-child{font-size:21px}
+.quest-card h3{font-family:"Songti SC","Noto Serif CJK SC",serif;font-size:18px;font-weight:600;line-height:1.5;margin:0 0 8px;overflow-wrap:anywhere}
+.quest-card>p{font-size:12px;color:var(--muted);line-height:1.7;margin:0 0 18px;overflow-wrap:anywhere}
+.quest-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto;border-top:1px solid #e5ecef;padding-top:12px;font-size:11px}
+.quest-bottom>span{color:var(--blue)}.quest-bottom button{font-size:12px;white-space:nowrap}
+.quest-rank{border-top-color:var(--brass);background:#fdfbf6}.quest-rank .quest-category{color:#8b6a30}
+.quest-special{border-top-color:#688b78}.quest-special .quest-category{color:#477561}
+.quest-locked{background:#f0f3f3}.quest-locked .quest-bottom{flex-wrap:wrap}
+.letter-dialog{background:#fdfbf6;border-color:#cabb98;text-align:center;width:min(570px,calc(100vw - 28px))}
+.letter-dialog .dialog-head{text-align:left;margin-bottom:8px}.letter-dialog h2{font:29px "Songti SC",serif;margin:12px 0}
+.archive-seal{display:grid;place-items:center;width:65px;height:65px;margin:10px auto 20px;border:1px solid var(--brass);outline:1px solid #ccb789;outline-offset:-7px;border-radius:50%;font:32px "Songti SC",serif;color:#8e6d31}
+.letter-copy{font-size:14px;line-height:1.9;color:#586870}
+.tutorial-map{list-style:none;padding:0;margin:24px 0;text-align:left;counter-reset:chapter;display:grid;grid-template-columns:1fr 1fr;gap:20px 14px}
+.tutorial-map li{counter-increment:chapter;border-left:2px solid #cbb583;padding-left:12px}.tutorial-map strong{display:block;font-size:13px}.tutorial-map strong:before{content:counter(chapter)". ";color:#92733b}.tutorial-map span{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+#tutorial-form{text-align:left;margin-top:25px}#tutorial-form .dialog-actions{background:transparent}
+.settlement-dialog{text-align:center;border-color:#c7b180;background:#fffefa;width:min(550px,calc(100vw - 28px));padding:26px 32px}
+.settlement-dialog .dialog-head{margin-bottom:4px}.settlement-emblem{font-size:48px;line-height:1.3;color:#9b7939}.settlement-dialog h2{font:28px "Songti SC",serif;margin:8px 0}
+#settlement-task{color:var(--muted);font-size:13px;overflow-wrap:anywhere;margin:8px 0 22px}
+.reward-total{display:flex;justify-content:space-between;align-items:center;padding:17px 20px;background:#183f53;color:#ecdfbf;border-radius:6px 6px 0 0;font-size:13px}
+.reward-total strong{font:36px Georgia,serif}.reward-total small{font-size:15px}
+.reward-lines{padding:12px 20px;border:1px solid #d5dfe1;border-top:0;border-radius:0 0 6px 6px;text-align:left}
+.reward-lines p{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-size:13px}.reward-lines span{color:var(--muted)}.reward-lines strong{font-weight:500;color:var(--blue)}
+.promotion-ribbon{margin:16px 0;padding:12px;border:1px solid #c8ad6d;background:#fbf3de;font:19px "Songti SC",serif;color:#785a21}
+#settlement-badges{margin-top:20px}#settlement-badges h3{font-size:13px;color:#7b6231;margin-bottom:12px}.reward-badges{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.reward-badges span{border:1px solid #d3bd8b;padding:7px 11px;border-radius:3px;font-size:12px;color:#715928;background:#faf6eb}
+#settlement-next{margin-top:22px;padding-top:17px;border-top:1px dashed #cdd9df;font-size:13px;color:var(--muted)}
+.settlement-dialog .dialog-actions{justify-content:center;background:#fffefa}
+.review-dialog{width:min(650px,calc(100vw - 28px))}.review-controls{margin-top:20px}#review-status{font-size:13px;color:var(--blue);margin-top:15px;line-height:1.7;overflow-wrap:anywhere}
+.review-candidate{padding:18px 0;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}.review-candidate h3{font-size:19px;margin:8px 0}.review-candidate p{margin:8px 0}.review-candidate blockquote{border-left:2px solid #b49a62;margin:14px 0;padding:9px 13px;background:#f7f6ef;white-space:pre-wrap}.review-missing{color:#8c6731}
+@media(max-width:1150px){.quest-grid{grid-template-columns:repeat(2,1fr)}.attribute-grid{gap:12px}.attribute{grid-template-columns:21px 1fr;gap:6px}.attribute-hint{font-size:9px}}
+@media(max-width:800px){.attribute-grid{grid-template-columns:repeat(2,1fr);gap:18px 22px}.hero .profile-orbit{justify-content:flex-start}.invitation{flex-wrap:wrap}.invitation>div{min-width:200px}.invitation>.primary{margin-left:54px}.attribute-hint{font-size:10px}}
+@media(max-width:540px){.hero{border-radius:14px 14px 2px 2px}.hero .rank-name{font-size:22px}.hero:before{inset:7px}.attribute-panel{padding:16px}.attribute-heading{margin-bottom:13px}.attribute-heading>span{font-size:10px}.attribute-grid{gap:16px}.attribute-label b{font-size:21px}.attribute-icon{font-size:20px}.attribute-hint{font-size:9px}.invitation{padding:18px 16px;gap:12px}.invitation-mark{font-size:28px}.invitation h2{font-size:17px}.invitation>div{min-width:170px}.invitation>.primary{margin-left:40px}.tutorial-strip{padding:14px 12px;gap:10px;flex-wrap:wrap}.tutorial-strip>div{min-width:180px}.tutorial-strip>.quiet-link{margin-left:37px}.tutorial-strip>.icon-button{margin-left:auto}.quest-grid{gap:10px}.quest-card{padding:13px 12px}.quest-card h3{font-size:16px}.quest-card>p{font-size:11px}.quest-bottom{gap:7px;flex-wrap:wrap}.quest-category{margin-bottom:7px}.quest-board .section-head h2{font-size:21px}.tutorial-map{gap:17px 12px}.settlement-dialog{padding:22px 20px}.reward-total{padding:15px}.reward-lines{padding:10px 15px}}
+@media(max-width:900px){.hero{background-position:76% center;background-size:auto 100%;padding:21px 24px;min-height:195px}.hero .profile-orbit{gap:15px}.hero .orbit-art{height:90px;width:90px}.hero .rank-name{font-size:24px}.hero .level{font-size:28px}.hero .level small{font-size:10px}.hero .orbit-art:after{inset:15px}}
+@media(max-width:650px){.hero{padding:20px;min-height:166px;background-image:linear-gradient(90deg,#112b42 0%,#112b42d6 30%,#112b4200 74%),url('./assets/skyline.svg');background-position:0 0,84% center;background-size:100% 100%,auto 100%}.hero .sky-profile h1{font-size:12px;margin:0 0 12px 3px}.hero .orbit-art{width:70px;height:70px}.hero .level{font-size:22px}.hero .level small{font-size:9px}.hero .profile-orbit{gap:9px}.hero .orbit-art:after{inset:12px}.hero .rank-name{font-size:21px;letter-spacing:0}.hero .profile-orbit progress{width:95px}.hero .xp-line,.hero .rank-next{font-size:10px;margin-top:5px}.hero-career{font-size:10px;right:14px;bottom:12px;padding:5px 7px}.stat-ribbon{padding:12px 0}.stat-ribbon>span{gap:6px;font-size:12px}.stat-ribbon i{font-size:15px}.stat-ribbon b{font-size:19px}.invitation{margin-top:17px}.invitation>.primary{margin-left:0;width:100%}.quest-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quest-card .quiet-link{min-height:35px}.quest-board .section-head{margin:22px 0 12px}.quest-board .section-head>button{font-size:12px}.archive-columns{margin-top:12px}.current-quests .task-card .task-actions{align-items:center}}
+@media(max-width:370px){.hero{padding:16px;background-position:0 0,81% center}.hero .profile-orbit{gap:6px}.hero .rank-name{font-size:18px}.hero .rank-next{max-width:115px}.stat-ribbon>span{gap:3px;font-size:11px}.stat-ribbon b{font-size:17px}.stat-ribbon i{font-size:13px}.quest-bottom>span{width:100%}.quest-category{margin-bottom:3px}.tutorial-map{grid-template-columns:1fr}.letter-dialog .dialog-actions{background:#fdfbf6!important}}
+@media(prefers-reduced-motion:reduce){.quest-card{transition:none}}

@@ -32,6 +32,16 @@ test('服务桥接仅转发意图，使用结构化输出且不采纳模型奖�
   assert.equal(response.headers['Access-Control-Allow-Origin'],origin);
   assert.equal(response.headers['Cache-Control'],'no-store');
 });
+test('同一桥接支持成果识别，候选条件取自服务端目录',async()=>{
+  const input={operation:'review',task:{title:'测试工具',kind:'glimpse'},note:'新工具能整理笔记，但不能核验来源。',source:'原始文档',codes:['B01']};
+  const response=await run(createDirectorHandler(),{chunks:[JSON.stringify(input)],fetcher:async(url,options)=>{
+    const body=JSON.parse(options.body),submitted=JSON.parse(body.input);
+    assert.equal(body.text.format.name,'learning_review');assert.equal(submitted.candidates[0].id,'B01');assert.equal(submitted.note,input.note);
+    return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({summary:'一条建议',suggestions:[{code:'B01',status:'ready',quote:'能整理笔记，但不能核验来源',reason:'写明用途与边界',missing:''}]})}]}]});
+  }});
+  assert.equal(response.status,200);assert.equal(response.body.review.suggestions.length,1);
+  assert.equal((await run(createDirectorHandler(),{chunks:[JSON.stringify({...input,codes:['bad']})]})).status,400);
+});
 test('未知站点、错误口令、Unicode口令、缺配置不触发模型',async()=>{
   let calls=0;
   const fetcher=()=>{calls++;throw new Error('should not call');};

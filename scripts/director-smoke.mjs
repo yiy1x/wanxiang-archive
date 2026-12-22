@@ -43,6 +43,7 @@ try{
     await page.locator('#complete-form [name=note]').fill('本次比较两种记忆方法，限定公开研究和检索日期。');
     await page.locator('#complete-submit').click();
     await page.locator('#complete-dialog').waitFor({state:'hidden'});
+  await page.locator('#settlement-dialog [data-close]').click();
     assert.match(await page.locator('.task-card').innerText(),/2\/5/);
     await page.reload();await page.locator('.task-card').waitFor();
     assert.match(await page.locator('.task-card').innerText(),/代表性原始资料/);
@@ -114,12 +115,14 @@ try{
   for(const [index,value] of ['工具是什么','适合的场景','不能做的事'].entries())await page.locator('#challenge-fields textarea').nth(index).fill(value);
   await page.locator('#complete-form [name=source]').fill('https://example.com/official');
   await page.locator('#complete-submit').click();await page.locator('#complete-dialog').waitFor({state:'hidden'});
-  await page.locator('.follow-up').waitFor();assert.match(await page.locator('#toast').innerText(),/三句话入门/);
-  await page.locator('[data-action=follow-up]').click();await page.locator('#director-accept').click();
+  await page.locator('#settlement-dialog [data-close]').click();
+  await page.locator('.quest-rank').waitFor();assert.match(await page.locator('#settlement-badges').textContent(),/三句话入门/);
+  await page.locator('[data-action=board][data-id=rank]').click();await page.locator('#director-accept').click();
   await page.locator('.task-card .primary').click();assert.equal(await page.locator('#challenge-fields').isVisible(),true);
   for(const [index,value] of ['它能离线工作','论文甲这样说','官方文档也这样说','两个独立来源一致'].entries())await page.locator('#challenge-fields textarea').nth(index).fill(value);
   await page.locator('#complete-submit').click();await page.locator('#complete-dialog').waitFor({state:'hidden'});
-  assert.equal(await page.locator('.rank-name').innerText(),'观测者');assert.match(await page.locator('#toast').innerText(),/晋升「观测者」/);
+  await page.locator('#settlement-dialog [data-close]').click();
+  assert.equal(await page.locator('.rank-name').innerText(),'观测者');assert.match(await page.locator('#settlement-gains').textContent(),/晋升 · 观测者/);
   await page.locator('a[href="#achievements"]').click();await page.locator('.achievement').first().waitFor();
   assert.equal(await page.locator('.achievement.earned').count(),3);
   await page.locator('.achievement').filter({hasText:'三句话入门'}).click();

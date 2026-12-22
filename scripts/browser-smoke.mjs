@@ -27,7 +27,7 @@ for(const page of [first,second]){
   page.setDefaultTimeout(9000);
   page.on('pageerror',error=>errors.push(error.message));
   await page.goto(origin);
-  await page.getByRole('heading',{name:'从一个问题开始。'}).waitFor();
+  await page.getByRole('heading',{name:'委托簿'}).waitFor();
 }
 const make=async(page,title,note)=>{
   await page.getByRole('button',{name:'＋ 新探索',exact:true}).click();
@@ -40,6 +40,7 @@ const make=async(page,title,note)=>{
   await page.getByLabel('来源或作品位置').fill('https://example.com/reference');
   await page.getByRole('button',{name:'保存并结算',exact:true}).click();
   await page.locator('#complete-dialog').waitFor({state:'hidden'});
+  await page.locator('#settlement-dialog [data-close]').click();
 };
 await make(first,'浏览器验收：第一条见闻','这是虚构验收记录，认识了新工具及一项边界。');
 assert.equal(await first.locator('.xp-line').innerText(),'12 / 24 XP');

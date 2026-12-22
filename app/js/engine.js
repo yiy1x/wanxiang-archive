@@ -21,6 +21,7 @@ export function validate(state) {
     if (event.type === 'slot.put' && (!validId(data.taskId) || typeof data.slot!=='string' || !/^(done|p[0-4]|r[1-3])$/.test(data.slot) || typeof data.active !== 'boolean' || typeof data.note !== 'string' || data.note.length > 12000 || typeof data.source !== 'string' || data.source.length > 3000)) throw new Error('结算记录不完整。');
     if (event.type==='slot.put' && 'answers' in data && (!Array.isArray(data.answers)||data.answers.length>4||data.answers.some(answer=>typeof answer!=='string'||answer.length>1000)))throw new Error('问答记录不完整。');
     if (event.type === 'proof.put' && (!ACHIEVEMENTS.some(item=>item.id===data.code) || typeof data.active !== 'boolean' || !validId(data.taskId) || typeof data.note !== 'string' || data.note.length > 4000)) throw new Error('成就记录不完整。');
+    if(event.type==='proof.put'&&'evidenceId' in data&&!validId(data.evidenceId))throw new Error('成就引用记录不完整。');
     if (event.type === 'link.put' && (!validId(data.from) || !validId(data.to) || typeof data.label !== 'string' || data.label.length > 400)) throw new Error('知识关系不完整。');
   }
   return state;
@@ -128,7 +129,7 @@ export function materialize(state) {
   }
   const awards=new Map(), proofReady=new Map();
   for(const [code,event] of proofs) {
-    if (event.data.active && entries.has(event.data.taskId) && event.data.note.trim().length>=4) proofReady.set(code,event);
+    if (event.data.active && entries.has(event.data.taskId) && event.data.note.trim().length>=4 && (!event.data.evidenceId||entries.get(event.data.taskId).some(item=>item.id===event.data.evidenceId))) proofReady.set(code,event);
   }
   for(const item of complete){
     const {slot,answers,note,crosscheck}=item.data;
