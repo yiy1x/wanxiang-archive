@@ -1,6 +1,7 @@
 import { ACHIEVEMENTS, CAREERS, RANKS, TASKS } from './catalog.js';
 
 const TYPES = new Set(['task.put','slot.put','proof.put','link.put']);
+const validId=value=>typeof value==='string'&&/^[a-zA-Z0-9_.-]{1,120}$/.test(value);
 const DAY = 86400000;
 export const MAX_EVENTS = 20000;
 export const emptyState = () => ({ schema: 1, events: [] });
@@ -14,10 +15,10 @@ export function validate(state) {
     if (seen.has(event.id) && JSON.stringify(seen.get(event.id)) !== JSON.stringify(event)) throw new Error('发现相同编号的不同事件，已停止合并以保护数据。');
     seen.set(event.id,event);
     const data = event.data;
-    if (event.type === 'task.put' && (typeof data.id !== 'string' || !TASKS[data.kind] || typeof data.title !== 'string' || !data.title.trim() || data.title.length > 160 || typeof data.prompt !== 'string' || data.prompt.length > 4000 || !CAREERS.some(item => item.id === data.career) || !Array.isArray(data.parents) || data.parents.length > 8 || data.parents.some(id=> typeof id !== 'string'))) throw new Error('任务资料不完整。');
-    if (event.type === 'slot.put' && (typeof data.taskId !== 'string' || !/^(done|p[0-4]|r[1-3])$/.test(data.slot) || typeof data.active !== 'boolean' || typeof data.note !== 'string' || data.note.length > 12000 || typeof data.source !== 'string' || data.source.length > 3000)) throw new Error('结算记录不完整。');
-    if (event.type === 'proof.put' && (!ACHIEVEMENTS.some(item=>item.id===data.code) || typeof data.active !== 'boolean' || typeof data.taskId !== 'string' || typeof data.note !== 'string' || data.note.length > 4000)) throw new Error('成就记录不完整。');
-    if (event.type === 'link.put' && (typeof data.from !== 'string' || typeof data.to !== 'string' || typeof data.label !== 'string' || data.label.length > 400)) throw new Error('知识关系不完整。');
+    if (event.type === 'task.put' && (!validId(data.id) || !TASKS[data.kind] || typeof data.title !== 'string' || !data.title.trim() || data.title.length > 160 || typeof data.prompt !== 'string' || data.prompt.length > 4000 || !CAREERS.some(item => item.id === data.career) || typeof data.archived!=='boolean' || !Array.isArray(data.parents) || data.parents.length > 8 || data.parents.some(id=>!validId(id)))) throw new Error('任务资料不完整。');
+    if (event.type === 'slot.put' && (!validId(data.taskId) || !/^(done|p[0-4]|r[1-3])$/.test(data.slot) || typeof data.active !== 'boolean' || typeof data.note !== 'string' || data.note.length > 12000 || typeof data.source !== 'string' || data.source.length > 3000)) throw new Error('结算记录不完整。');
+    if (event.type === 'proof.put' && (!ACHIEVEMENTS.some(item=>item.id===data.code) || typeof data.active !== 'boolean' || !validId(data.taskId) || typeof data.note !== 'string' || data.note.length > 4000)) throw new Error('成就记录不完整。');
+    if (event.type === 'link.put' && (!validId(data.from) || !validId(data.to) || typeof data.label !== 'string' || data.label.length > 400)) throw new Error('知识关系不完整。');
   }
   return state;
 }

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 await mkdir('dist',{recursive:true});
 await cp('app','dist',{recursive:true});
 await writeFile('dist/.nojekyll','');
-const paths=['index.html','styles.css','js/app.js','js/engine.js','js/catalog.js','js/crypto.js','js/sync.js','js/storage.js'];
+const paths=['index.html','styles.css','sw.js','manifest.webmanifest','assets/icon.svg','assets/icon-192.png','assets/icon-512.png','js/app.js','js/engine.js','js/catalog.js','js/crypto.js','js/sync.js','js/storage.js'];
 const hash=createHash('sha256');
 for(const path of paths)hash.update(await readFile(`app/${path}`));
 const version=hash.digest('hex').slice(0,12);

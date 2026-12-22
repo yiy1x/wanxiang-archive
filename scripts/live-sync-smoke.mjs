@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const token=execFileSync('gh',['auth','token'],{encoding:'utf8'}).trim();
 const owner=process.env.WANXIANG_OWNER||'yiy1x',repo=process.env.WANXIANG_REPO||'wanxiang-vault';
 const password=crypto.randomUUID()+crypto.randomUUID();
-const path='verification/synthetic-sync.v1.enc.json';
+const path=`verification/synthetic-sync-${crypto.randomUUID()}.v1.enc.json`;
 const task=(state,id,device)=>append(state,'task.put',{id,title:`虚构验收任务-${id}`,kind:'glimpse',prompt:'非个人学习数据，仅用于协议验证。',career:'intel',parents:[],archived:false},device);
 let first=task(emptyState(),'first-device','synthetic-phone'),second=task(emptyState(),'second-device','synthetic-desktop');
 const config={owner,repo,token,password,path};
