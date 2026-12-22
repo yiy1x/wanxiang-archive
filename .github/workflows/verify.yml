@@ -46,6 +46,7 @@ jobs:
           npm run test:board
           npm run test:cloud
           npm run test:cloud-soak
+          npm run test:cloud-retry
           npm run test:offline -- --dist
           node scripts/update-smoke.mjs
           node scripts/library-smoke.mjs

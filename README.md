@@ -130,6 +130,7 @@ npm start
 - `scripts/board-smoke.mjs`：五种存档×四屏宽、单一下一步、任务切换、焦点/折叠保留、归档回退与离线进度。
 - `scripts/cloud-smoke.mjs`、`worker-smoke.mjs`：模拟OAuth、两设备加密同步、设备信任、过期/撤销及真实本地Workerd+SQLite。
 - `scripts/cloud-soak.mjs`：独立设备、真实回环HTTP和SQLite、并发冲突、断网恢复、令牌刷新；支持Chromium/WebKit/Firefox。
+- `scripts/cloud-retry-smoke.mjs`、`offline-smoke.mjs`：真实断开连接后的15秒自动重试与输入保留、关闭本机服务器后的离线重开验收。
 - `tests/setup.test.mjs`：隔离的本机启用向导全链路，替身命令验证注册、授权入口、失败重试及部署参数，不执行真实部署。
 - `scripts/board-metrics.mjs`：隔离存档的默认文字量、操作数和截图对照，不采集真实用户行为。
 - `scripts/soak.mjs`：隔离双标签持续并发、断网、重载；只写生成的测试记录。
