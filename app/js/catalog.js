@@ -1,4 +1,4 @@
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 export const RULES_VERSION = 1;
 export const TASKS = {
   glimpse: { name: '见闻', xp: 12, hint: '弄清它是什么、有什么用，以及一处限制。', size: '小问题' },
@@ -80,6 +80,24 @@ const rows = [
   ['S12','自带导航','做一份含起点、示例、结果检查和常见问题的指南。'],
 ];
 export const ACHIEVEMENTS = [...RANKS.map(rank => ({ id: rank.id, title: rank.title, rule: rank.rule })), ...rows.map(([id,title,rule]) => ({id,title,rule}))];
+const CHALLENGES={
+  glimpse:['B01','它是什么？','能帮你做什么？','它做不到什么？'],
+  analysis:['A03','解决什么问题？','它是怎样做到的？','在什么条件下不适用？'],
+  crosscheck:['A02','要核对的说法是什么？','第一条原始来源及其说法','第二条独立来源及其说法','核对结论是什么？'],
+  practice:['F02','用什么小案例验证？','你预计会怎样？','实际结果是什么？','差异在哪里？'],
+  fusion:['F01','第一条知识贡献了什么？','第二条知识贡献了什么？','组合后产生了什么点子？','小案例的结果如何？'],
+  p0:['D01','这一卷回答哪个问题？','检索截止到哪天？','哪些资料纳入？','哪些资料排除？'],
+  p1:['C05','来源原文说了什么？','你从中推断出什么？','还有什么需要验证？'],
+  p2:['D03','两种方法要解决的同一问题是什么？','方法一的输入、做法和代价','方法二的输入、做法和代价'],
+  p3:['D06','第一种场景有什么约束？','你选哪种方法？为什么？','换到什么场景？','这次怎样取舍？'],
+  p4:['C08','本卷能支持什么结论？','更强的哪条结论尚无依据？','还需要什么证据？'],
+  review:['E02','闭卷想起了哪些要点？','对照原文后，哪些吻合，哪些需要补全？'],
+};
+export function challengeFor(task,slot,crosscheck=false){
+  const key=slot.startsWith('r')?'review':task.kind==='project'?slot:task.kind==='analysis'&&crosscheck?'crosscheck':task.kind;
+  const [code,...questions]=CHALLENGES[key];
+  return {code,questions,title:ACHIEVEMENTS.find(item=>item.id===code).title};
+}
 export const TEMPLATES = [
   { title: '认识一个新工具', kind: 'glimpse', prompt: '它是什么？能帮我做什么？一个重要限制是什么？', career: 'intel' },
   { title: '比较两种方法', kind: 'analysis', prompt: '同一个问题，两种方法的假设、证据与适用条件有何不同？', career: 'research' },

@@ -31,8 +31,9 @@ for(const page of [first,second]){
 }
 const make=async(page,title,note)=>{
   await page.getByRole('button',{name:'＋ 新探索',exact:true}).click();
-  await page.getByLabel('探索主题',{exact:true}).fill(title);
-  await page.getByRole('button',{name:'创建探索',exact:true}).click();
+  await page.locator('#director-idea').fill(title);
+  await page.locator('#director-rule').click();
+  await page.locator('#director-accept').click();
   const card=page.locator('.task-card').filter({hasText:title});
   await card.getByRole('button',{name:'记录收获',exact:true}).click();
   await page.getByLabel('自己的理解 / 结果 / 尚不确定的地方').fill(note);

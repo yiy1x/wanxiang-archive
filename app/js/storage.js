@@ -13,8 +13,15 @@ export function load() {
 export function save(state) {
   validate(state);
   const current=localStorage.getItem(KEY);
-  if(current)localStorage.setItem(BACKUP,current);
-  localStorage.setItem(KEY,JSON.stringify(state));
+  const serialized=JSON.stringify(state);
+  if(current===serialized)return;
+  try{
+    if(current&&serialized!==lastBackup())localStorage.setItem(BACKUP,current);
+    localStorage.setItem(KEY,serialized);
+  }catch(error){
+    if(error.name==='QuotaExceededError')throw new Error('本机空间不足，未保存这次修改。请先导出加密备份，再腾出空间重试。');
+    throw error;
+  }
 }
 export async function atomicUpdate(updater) {
   const work=()=>{const next=updater(load());save(next);return next;};

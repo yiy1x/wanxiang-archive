@@ -1,4 +1,6 @@
-const CACHE_NAME = 'wanxiang-archive-v1';
+const BUILD_TAG = 'wanxiang-archive-v1';
+const CACHE_PREFIX = `wanxiang-archive@${encodeURIComponent(new URL(self.registration.scope).pathname)}-`;
+const CACHE_NAME = CACHE_PREFIX + BUILD_TAG;
 const APP_SHELL = [
   './',
   './index.html',
@@ -15,6 +17,8 @@ const APP_SHELL = [
   './js/storage.js',
   './js/app.js',
   './js/presentation.js',
+  './js/director.js',
+  './js/director-ui.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -26,7 +30,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('wanxiang-archive-') && key !== CACHE_NAME).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });

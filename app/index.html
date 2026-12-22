@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#1D4E6E">
   <meta name="description" content="万象档案，把每一次真实探索变成角色的成长。单人文字学习 RPG，可安装，可离线，可加密同步。">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -26,22 +26,43 @@
       <a href="#achievements" data-page="achievements"><span aria-hidden="true">◇</span>成就录</a>
       <a href="#settings" data-page="settings"><span aria-hidden="true">⇄</span>同步与设置</a>
     </nav>
-    <div class="side-note"><span class="small-orbit" aria-hidden="true">✧</span><p>世界很大。<br>今天只弄懂一件事，<br>也算向前一步。</p></div>
-    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.1.0</small></footer>
+    <div class="side-note" aria-hidden="true"><span class="small-orbit">✧</span></div>
+    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.2.0</small></footer>
   </aside>
   <div class="workspace">
     <header class="topbar"><span id="page-caption">探索台</span><div class="status-controls"><span id="connection-status" role="status">离线优先</span><button class="quiet compact" id="sync-now">同步</button><button class="primary compact" data-action="new">＋ 新探索</button></div></header>
     <main id="main" tabindex="-1"></main>
-    <footer class="page-footer">经验记录投入，成果证明成长。休息不会扣分。</footer>
+    <footer class="page-footer">万象档案 · 第一卷</footer>
   </div>
+  <dialog id="director-dialog" aria-labelledby="director-title">
+    <div class="dialog-head"><div><span class="muted">委托台</span><h2 id="director-title">今天想弄懂什么？</h2></div><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
+    <form id="director-form">
+      <textarea id="director-idea" aria-label="学习想法" name="idea" rows="2" maxlength="1000" required placeholder="想看看最近 Agent 记忆方法有哪些新发展"></textarea>
+      <div class="actions-row"><button class="primary" id="director-rule" type="submit">生成委托</button><button class="quiet" id="director-ai" type="button">连接 AI</button></div>
+      <p id="director-mode" class="muted"></p>
+    </form>
+    <section id="director-preview" hidden aria-live="polite"><span id="director-credit" class="muted"></span><h3 id="director-draft-title" tabindex="-1"></h3><div id="director-draft-tags" class="tags"></div><p id="director-goal"></p><ol id="director-draft-steps"></ol><p id="director-draft-deliverable"></p><div class="dialog-actions"><button class="quiet" id="director-adjust" type="button">微调</button><button class="primary" id="director-accept" type="button">接取委托</button></div></section>
+    <details class="disclosure" id="director-chat"><summary>用 ChatGPT 等聊天助手出题</summary><p class="muted">在上方写下主题，复制请求发给 AI，点回复里的委托链接即可。链接包含任务内容，请勿分享私人信息。</p><button type="button" class="quiet compact" id="director-copy">复制出题请求</button><label>已有委托？<textarea id="director-import" rows="2" maxlength="16000" placeholder="粘贴委托链接或 JSON"></textarea></label><button class="quiet compact" id="director-import-button" type="button">查看委托</button></details>
+    <button class="quiet-link" type="button" id="director-manual">自己写任务</button>
+  </dialog>
+  <dialog id="director-settings" aria-labelledby="director-settings-title">
+    <form id="director-connect-form"><div class="dialog-head"><h2 id="director-settings-title">连接任务导演</h2><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
+      <p class="muted">使用你自己的 AI 服务桥接。模型 API Key 只放服务端，不填在这个网页里。</p>
+      <label>导演服务地址<input name="endpoint" required type="url" placeholder="https://你的服务/api/director"></label>
+      <label>桥接访问口令（不是模型 API Key）<input name="token" type="password" autocomplete="off"></label>
+      <p class="muted">页面内暂存连接；每次发送前会展示目的地与发送内容。关闭页面后需重新连接。</p>
+      <details class="disclosure"><summary>本机或服务器怎么配置？</summary><p class="muted">服务端设置 WANXIANG_OPENAI_API_KEY 和 WANXIANG_OPENAI_MODEL 后启动 npm start。跨域访问另设 WANXIANG_DIRECTOR_TOKEN（至少16字符）。发布到HTTPS服务后手机可连接。GitHub静态站点本身没有模型账号。</p></details>
+      <div class="dialog-actions"><button class="quiet" id="director-disconnect" type="button">断开</button><button class="primary" type="submit">使用此服务</button></div>
+    </form>
+  </dialog>
   <dialog id="task-dialog" aria-labelledby="task-dialog-title">
     <form id="task-form">
       <div class="dialog-head"><div><span class="muted">一张任务卡就能开始</span><h2 id="task-dialog-title">今天想弄懂什么？</h2></div><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
       <label>探索主题<input name="title" required maxlength="160" placeholder="例如：Skydive 到底能帮我做什么？"></label>
       <label>探索方式<select name="kind" id="kind-select"></select></label>
       <p class="hint" id="kind-hint"></p>
-      <label>本次只想弄清的问题<textarea name="prompt" rows="3" maxlength="4000" placeholder="不用写长计划。可以随时停下，稍后继续。"></textarea></label>
-      <details class="disclosure task-career-details" id="task-career-details"><summary>调整副职业归属（可选）</summary><label>主要副职业<select name="career" id="career-select"></select></label><p class="muted">已有默认归属，不必为了开始一个小任务先选职业。</p></details>
+      <label>目标与步骤<textarea name="prompt" rows="4" maxlength="4000" placeholder="想解开的疑问，或准备验证的想法"></textarea></label>
+      <details class="disclosure task-career-details" id="task-career-details"><summary>调整副职业归属</summary><label>主要副职业<select name="career" id="career-select"></select></label></details>
       <fieldset id="fusion-parents" hidden><legend>选择至少两条已完成的知识</legend><div id="parent-list"></div></fieldset>
       <div class="dialog-actions"><button type="button" class="quiet" data-close>先不开始</button><button type="submit" class="primary">创建探索</button></div>
     </form>
@@ -50,9 +71,10 @@
     <form id="complete-form">
       <div class="dialog-head"><div><span class="muted" id="complete-meta"></span><h2 id="complete-title">留下这次收获</h2></div><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
       <p id="complete-goal" class="hint"></p>
-      <label>自己的理解 / 结果 / 尚不确定的地方<textarea name="note" required rows="6" maxlength="12000" placeholder="可以很短。回答了什么？什么证据改变了你的想法？不成功的验证也值得记录。"></textarea></label>
+      <button type="button" class="quiet-link" id="challenge-toggle" aria-expanded="false" aria-controls="challenge-fields"></button>
+      <div id="challenge-fields" hidden></div>
+      <label id="free-note">自己的理解 / 结果 / 尚不确定的地方<textarea name="note" required rows="6" maxlength="12000" placeholder="你发现了什么？"></textarea></label>
       <label>来源或作品位置<input name="source" maxlength="3000" placeholder="链接、论文标题、书页或本地作品名称"></label>
-      <p class="muted">按你的实际成果结算，不由字数或计时决定。系统不会假装判断你是否真的掌握。</p>
       <div class="dialog-actions"><button type="button" class="quiet" data-close>继续探索</button><button class="primary" type="submit" id="complete-submit">保存并结算</button></div>
     </form>
   </dialog>

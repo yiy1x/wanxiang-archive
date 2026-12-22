@@ -57,6 +57,7 @@ try{
   const context=await browser.newContext({viewport:{width:390,height:844}}),page=await context.newPage();
   page.on('pageerror',error=>errors.push(error.message));await page.goto(url);
   await page.getByRole('button',{name:'＋ 新探索',exact:true}).click();
+  await page.locator('#director-manual').click();
   assert.equal(await page.locator('#task-career-details').evaluate(element=>element.open),false);
   assert.equal(await page.getByLabel('主要副职业').isVisible(),false);
   await page.getByLabel('探索主题',{exact:true}).fill('虚构验收专题');

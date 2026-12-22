@@ -12,6 +12,19 @@ export function journey(view) {
   };
 }
 
+export function followUp(view){
+  if(view.rankIndex!==0||!view.awards.has('A01')||view.proofReady.has('A02'))return null;
+  const latest=view.complete.filter(item=>!item.task.archived&&item.task.kind==='glimpse'&&item.data.slot==='done')
+    .sort((left,right)=>right.clock-left.clock)[0];
+  if(!latest)return null;
+  return {
+    title:`查证：${latest.task.title.slice(0,150)}`,kind:'analysis',career:'intel',
+    prompt:`从「${latest.task.title}」里挑一条关键说法，看看另一份独立资料能否证实它。`,
+    steps:['选一句会影响你判断的说法','找到两份互不转引的资料，核对时间与原文','写下结论，标出两份资料的分歧'],
+    deliverable:'两条独立来源和核对结论。交付时自动记下日期。',
+  };
+}
+
 export function achievementPresentation(item, view) {
   const index = RANKS.findIndex(rank => rank.id === item.id);
   const hidden = index > view.rankIndex + 1;
@@ -21,7 +34,7 @@ export function achievementPresentation(item, view) {
 }
 
 export function recommendation(view) {
-  const active = view.tasks.find(task => !task.archived && !view.done.has(task.id));
+  const active = view.tasks.findLast(task => !task.archived && !view.done.has(task.id));
   const latest = view.complete.slice().sort((left, right) => Date.parse(right.at) - Date.parse(left.at))[0]?.task;
   const task = active || latest;
   const candidates = {
@@ -34,22 +47,26 @@ export function recommendation(view) {
   const code = (candidates[task?.kind] || ['B01', 'C01', 'E01']).find(id => !view.awards.has(id));
   return code ? {
     item: ACHIEVEMENTS.find(item => item.id === code),
-    reason: task ? `因为你正在积累「${task.title}」的相关成果。` : '适合第一次随手探索，不必另外开任务。',
+    reason: task ? `关联探索 · ${task.title}` : '首次见闻',
   } : null;
 }
 
 export const STAGE_GUIDANCE = [
-  '先圈定本卷要回答的问题和截止日期。不是把整个领域一次查完。',
-  '沿着原始资料找线索，记下来源与日期。重复转述不等于多份证据。',
+  '先圈定问题、检索截止日期和资料取舍标准。',
+  '追到原始资料，记下来源与日期，合并同源报道。',
   '把不同路线放在同一个问题下比较。先核对条件，再看结果。',
-  '写出自己的取舍，留出证据尚不能支持的部分。结论不必完美。',
+  '你会选哪条路线？换个条件，选择会变吗？',
   '留下本卷的答案、局限和下一步。以后有变化，再开一卷。',
 ];
 
 export function completionGuidance(task, slot) {
-  if (slot.startsWith('r')) return '不看原文回忆，再核对并补全。先尝试，比猜对更重要。';
-  if (task.kind === 'project') return STAGE_GUIDANCE[Number(slot[1])];
-  if (task.kind === 'fusion') return '说明两条旧知识各贡献了什么，再记录小案例的结果。灵感还不等于成功发明。';
-  if (task.kind === 'practice') return '记下输入、实际结果和一次检查。结果不理想也可以结算，别把它改写成成功。';
+  if (slot.startsWith('r')) return '先闭卷回忆，再对照原笔记补全。';
+  if (task.kind === 'project') {
+    const index=Number(slot[1]);
+    return task.steps?.[index] ? `${task.steps[index]}\n${index===4?task.deliverable:STAGE_GUIDANCE[index]}` : STAGE_GUIDANCE[index];
+  }
+  if(task.deliverable) return task.deliverable;
+  if (task.kind === 'fusion') return '说明两条旧知识各贡献了什么，再记录小案例的结果。';
+  if (task.kind === 'practice') return '记下输入、实际结果和一次检查。';
   return task.prompt || '用自己的话留下一个答案，并注明可靠来源或尚不确定的地方。';
 }

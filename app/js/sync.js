@@ -7,9 +7,14 @@ export class GitHubSync {
     if(password.length<12||!token.trim()) throw new Error('需要 GitHub 令牌和至少12字符的加密口令。');
     this.owner=owner;this.repo=repo;this.token=token;this.password=password;this.fetcher=fetcher;this.path=path;
     this.base=`https://api.github.com/repos/${owner}/${repo}`;
+    this.controller=new AbortController();
   }
+  close(){this.controller.abort();this.token='';this.password='';}
   async request(path, options={}) {
-    const response=await this.fetcher(this.base+path,{...options,redirect:'error',cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${this.token}`,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json',...options.headers},signal:AbortSignal.timeout(20000)});
+    this.controller.signal.throwIfAborted();
+    const signal=AbortSignal.any([this.controller.signal,AbortSignal.timeout(20000)]);
+    const response=await this.fetcher(this.base+path,{...options,redirect:'error',credentials:'omit',cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${this.token}`,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json',...options.headers},signal});
+    this.controller.signal.throwIfAborted();
     return response;
   }
   async verifyRepository() {
@@ -31,6 +36,7 @@ export class GitHubSync {
         sha=file.sha;
       } else if(response.status!==404) {throw new Error(response.status===403?'GitHub 暂时限流或权限不足，请稍后重试。':'读取云端失败，本地记录仍然保留。');}
       const combined=merge(remote,getLocal());
+      this.controller.signal.throwIfAborted();
       applyMerged(combined);
       if(sha&&combined.events.length===remote.events.length) return {pushed:false,count:combined.events.length};
       const payload=await encrypt(combined,this.password);

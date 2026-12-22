@@ -64,6 +64,24 @@ main[data-view="character"]{max-width:850px;padding-top:42px}
 .achievement-preview{display:block;font-size:12px;color:var(--muted)}
 .task-career-details{margin:0 0 18px}
 .task-career-details label{margin-bottom:10px}
+#director-preview{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+#director-preview h3{font-size:22px;margin:8px 0 12px;font-family:"Songti SC",serif}
+#director-draft-steps{padding-left:22px;font-size:14px;line-height:1.9}
+#director-draft-steps li{margin:7px 0}
+#director-draft-deliverable{font-size:13px;background:var(--blue-light);padding:12px 15px;border-radius:8px;color:var(--blue)}
+#director-mode{margin:10px 0 0;font-size:12px}
+#director-idea{margin:0 0 12px}
+#director-preview,#confirm-message,.hero .intro,.task-card h3,.knowledge-card h3,dialog,.recommendation{overflow-wrap:anywhere}
+#director-goal{font-size:14px;margin:12px 0;color:var(--muted)}
+#director-draft-tags{color:var(--blue);font-size:13px;font-weight:600}
+#director-draft-title:focus{outline:none}
+#director-chat{margin:18px 0 12px}
+#confirm-message{white-space:pre-wrap}
+#challenge-toggle{margin:0 0 12px;text-align:left}
+#challenge-fields{border-left:2px solid #b5c8d2;padding:0 0 0 14px}
+#challenge-fields textarea{min-height:60px}
+#challenge-fields label{margin-bottom:10px}
+dialog #toast{left:50%;bottom:10%;max-width:min(85vw,480px);width:max-content;overflow-wrap:anywhere}
 @media(min-width:1450px){.hero{padding:40px}.content-columns{grid-template-columns:1.8fr 1fr}}
 @media(max-width:1150px){.sidebar{width:192px;padding-left:12px;padding-right:12px}.workspace{margin-left:192px}main{padding:28px}.topbar{padding:0 28px}.hero{padding:26px;grid-template-columns:1.3fr 1fr;gap:16px}.profile-orbit{gap:12px}.orbit-art{width:115px;height:115px}.rank-path{grid-template-columns:repeat(2,1fr)}.career-grid{grid-template-columns:repeat(2,1fr)}.achievement-grid{grid-template-columns:repeat(2,1fr)}.templates{grid-template-columns:repeat(2,1fr)}#toast{left:calc(50% + 96px)}}
 @media(max-width:800px){.sidebar{width:76px;align-items:center;padding:20px 8px}.brand{margin:0 0 30px}.brand>span,.side-note,.side-footer{display:none}nav a{font-size:10px;flex-direction:column;gap:5px;padding:10px 6px;width:60px;text-align:center}nav a span{width:auto}.workspace{margin-left:76px}.hero{grid-template-columns:1fr}.profile-orbit{justify-content:flex-start;border-top:1px solid var(--line);padding-top:20px}.orbit-art{width:118px;height:118px}.content-columns,.settings-grid{grid-template-columns:1fr}.knowledge-grid{grid-template-columns:1fr}.topbar{height:64px;padding:0 22px}.topbar>span{display:none}main{padding:24px 22px}.status-controls{width:100%;justify-content:flex-end}.status-controls #connection-status{margin-right:auto}.page-footer{padding:8px 22px 24px}#toast{left:calc(50% + 38px)}}

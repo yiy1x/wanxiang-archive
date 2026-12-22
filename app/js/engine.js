@@ -1,11 +1,12 @@
-import { ACHIEVEMENTS, CAREERS, RANKS, TASKS } from './catalog.js';
+import { ACHIEVEMENTS, CAREERS, RANKS, TASKS, challengeFor } from './catalog.js';
+import { draftTask } from './director.js';
 
 const TYPES = new Set(['task.put','slot.put','proof.put','link.put']);
 const validId=value=>typeof value==='string'&&/^[a-zA-Z0-9_.-]{1,120}$/.test(value);
 const DAY = 86400000;
 export const MAX_EVENTS = 20000;
 export const emptyState = () => ({ schema: 1, events: [] });
-const compare = (left,right) => left.clock - right.clock || left.id.localeCompare(right.id);
+const compare = (left,right) => left.clock - right.clock || (left.id===right.id?0:left.id<right.id?-1:1);
 export function validate(state) {
   if (!state || state.schema !== 1 || !Array.isArray(state.events) || state.events.length > MAX_EVENTS) throw new Error('存档格式或大小不支持，请使用万象档案 v1 导出的文件。');
   const seen = new Map();
@@ -15,8 +16,10 @@ export function validate(state) {
     if (seen.has(event.id) && JSON.stringify(seen.get(event.id)) !== JSON.stringify(event)) throw new Error('发现相同编号的不同事件，已停止合并以保护数据。');
     seen.set(event.id,event);
     const data = event.data;
-    if (event.type === 'task.put' && (!validId(data.id) || !TASKS[data.kind] || typeof data.title !== 'string' || !data.title.trim() || data.title.length > 160 || typeof data.prompt !== 'string' || data.prompt.length > 4000 || !CAREERS.some(item => item.id === data.career) || typeof data.archived!=='boolean' || !Array.isArray(data.parents) || data.parents.length > 8 || data.parents.some(id=>!validId(id)))) throw new Error('任务资料不完整。');
-    if (event.type === 'slot.put' && (!validId(data.taskId) || !/^(done|p[0-4]|r[1-3])$/.test(data.slot) || typeof data.active !== 'boolean' || typeof data.note !== 'string' || data.note.length > 12000 || typeof data.source !== 'string' || data.source.length > 3000)) throw new Error('结算记录不完整。');
+    if (event.type === 'task.put' && (!validId(data.id) || typeof data.kind!=='string' || !Object.hasOwn(TASKS,data.kind) || typeof data.title !== 'string' || !data.title.trim() || data.title.length > 160 || typeof data.prompt !== 'string' || data.prompt.length > 4000 || !CAREERS.some(item => item.id === data.career) || typeof data.archived!=='boolean' || !Array.isArray(data.parents) || data.parents.length > 8 || data.parents.some(id=>!validId(id)))) throw new Error('任务资料不完整。');
+    if (event.type === 'task.put' && ('steps' in data || 'deliverable' in data)) draftTask(data);
+    if (event.type === 'slot.put' && (!validId(data.taskId) || typeof data.slot!=='string' || !/^(done|p[0-4]|r[1-3])$/.test(data.slot) || typeof data.active !== 'boolean' || typeof data.note !== 'string' || data.note.length > 12000 || typeof data.source !== 'string' || data.source.length > 3000)) throw new Error('结算记录不完整。');
+    if (event.type==='slot.put' && 'answers' in data && (!Array.isArray(data.answers)||data.answers.length>4||data.answers.some(answer=>typeof answer!=='string'||answer.length>1000)))throw new Error('问答记录不完整。');
     if (event.type === 'proof.put' && (!ACHIEVEMENTS.some(item=>item.id===data.code) || typeof data.active !== 'boolean' || !validId(data.taskId) || typeof data.note !== 'string' || data.note.length > 4000)) throw new Error('成就记录不完整。');
     if (event.type === 'link.put' && (!validId(data.from) || !validId(data.to) || typeof data.label !== 'string' || data.label.length > 400)) throw new Error('知识关系不完整。');
   }
@@ -49,6 +52,12 @@ export function levelAt(xp) {
   while (level < 50 && xp >= floor + nextLevelCost(level)) { floor += nextLevelCost(level); level++; }
   return {level, floor, progress: xp-floor, need: level === 50 ? 0 : nextLevelCost(level)};
 }
+export function challengeNote(task,slot,answers,crosscheck=false){
+  const {questions}=challengeFor(task,slot,crosscheck);
+  const parts=answers.map(answer=>answer.trim());
+  if(parts.length!==questions.length||parts.some(part=>part.length<2)||new Set(parts).size!==parts.length)return '';
+  return questions.map((question,index)=>`${question}\n${parts[index]}`).join('\n\n');
+}
 export function materialize(state) {
   validate(state);
   const tasks = new Map(), slots = new Map(), proofs = new Map(), links = new Map();
@@ -61,22 +70,31 @@ export function materialize(state) {
   }
   const complete = [], rejected = [], done = new Map();
   const orderedTasks = [...tasks.values()].sort((left,right)=>compare(left.event,right.event));
-  for (let pass = 0; pass < orderedTasks.length + 1; pass++) {
-    let changed = false;
-    for (const task of orderedTasks) {
-      if (done.has(task.id)) continue;
-      const count = task.kind==='project' ? 5 : 1;
-      let accepted = 0;
-      for (let index=0; index<count; index++) {
-        const slot = task.kind==='project' ? `p${index}` : 'done';
-        const event = slots.get(`${task.id}:${slot}`);
-        if (!event?.data.active || event.data.note.trim().length < 4) break;
-        if (task.kind==='fusion' && (new Set(task.parents).size < 2 || !task.parents.every(id=>done.has(id)))) break;
-        accepted++;
+  const dependents=new Map(),missing=new Map(),entries=new Map();
+  const validSlot=key=>{
+    const data=slots.get(key)?.data;
+    return data?.active && data.note.trim().length>=4;
+  };
+  for(const task of orderedTasks){
+    if(task.kind==='project'){
+      if([0,1,2,3,4].every(index=>validSlot(`${task.id}:p${index}`)))done.set(task.id,true);
+    }else if(validSlot(`${task.id}:done`)){
+      if(task.kind!=='fusion'){done.set(task.id,true);continue;}
+      const parents=new Set(task.parents);
+      if(parents.size<2)continue;
+      missing.set(task.id,parents.size);
+      for(const parent of parents){
+        if(!dependents.has(parent))dependents.set(parent,[]);
+        dependents.get(parent).push(task.id);
       }
-      if (accepted===count) { done.set(task.id,true); changed = true; }
     }
-    if (!changed) break;
+  }
+  for(const parent of done.keys()){
+    for(const child of dependents.get(parent)||[]){
+      const left=missing.get(child)-1;
+      missing.set(child,left);
+      if(!left)done.set(child,true);
+    }
   }
   for (const task of orderedTasks) {
     const count = task.kind==='project' ? 5 : 1;
@@ -104,9 +122,20 @@ export function materialize(state) {
     }
   }
   const xp=complete.reduce((total,item)=>total+item.xp,0);
+  for(const item of complete){
+    if(!entries.has(item.task.id))entries.set(item.task.id,[]);
+    entries.get(item.task.id).push(item);
+  }
   const awards=new Map(), proofReady=new Map();
   for(const [code,event] of proofs) {
-    if (event.data.active && complete.some(item=>item.task.id===event.data.taskId) && event.data.note.trim().length>=4) proofReady.set(code,event);
+    if (event.data.active && entries.has(event.data.taskId) && event.data.note.trim().length>=4) proofReady.set(code,event);
+  }
+  for(const item of complete){
+    const {slot,answers,note,crosscheck}=item.data;
+    if(!answers||challengeNote(item.task,slot,answers,crosscheck===true)!==note)continue;
+    const {code}=challengeFor(item.task,slot,crosscheck===true);
+    const existing=proofReady.get(code)||proofs.get(code);
+    if(!existing||compare(existing,item)<0)proofReady.set(code,item);
   }
   if (complete.some(item=> item.data.source.trim() && item.data.note.trim().length>=4)) awards.set('A01',true);
   let rankIndex=0;
@@ -121,10 +150,10 @@ export function materialize(state) {
     const level=unlocked ? [0,60,150,280,450].filter(threshold=>careerXp>=threshold).length : 0;
     return {...career,xp:careerXp,level,unlocked};
   });
-  return {tasks:orderedTasks,complete,done,slots,proofReady,awards,careers,xp,rankIndex,rank:RANKS[rankIndex],level:levelAt(xp),links:[...links.values()],rejected};
+  return {tasks:orderedTasks,complete,entries,done,slots,proofReady,awards,careers,xp,rankIndex,rank:RANKS[rankIndex],level:levelAt(xp),links:[...links.values()],rejected};
 }
 export function reviewAvailability(view, taskId, now=Date.now()) {
-  const completed=view.complete.filter(item=>item.task.id===taskId);
+  const completed=view.entries.get(taskId)||[];
   const reviews=completed.filter(item=>item.data.slot.startsWith('r'));
   if(!view.done.has(taskId)) return {allowed:false,reason:'先完成这项探索，再进行间隔复习。'};
   if(reviews.length>=3) return {allowed:false,reason:'本卡三次复习奖励已领取；仍可查看笔记，自主复习。'};
