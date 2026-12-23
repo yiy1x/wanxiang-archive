@@ -172,8 +172,9 @@ function achievements(current){
 function settings(current){
   const config=storage.readConfig();
   const managed=storage.info()?.binding?.mode==='accounts';
+  const personalConnected=Boolean(syncClient&&(syncClient instanceof GitHubSync||!cloud.hosted()));
   return `<div class="page-title"><h1>存档与设置</h1></div>
-  <div class="settings-page">${archivePanel(current)}${cloud.hosted()?cloud.panel():''}
+  <div class="settings-page">${cloud.hosted()?cloud.panel():''}${archivePanel(current)}
     <details class="panel settings-detail" id="game-settings"><summary>游戏与 AI <span>玩法、规则与出题服务</span></summary>
       <h3>新手指南</h3><p class="muted">从领取第一份委托到完成首次晋升。</p><button class="quiet compact" data-action="tutorial">重新阅读录用通知</button>
       <h3>AI 出题与成就识别</h3><p class="muted">${director.connected()?'本页已设置 AI 服务。':'当前使用本地规则，也可从聊天助手领取委托。'}</p><button class="quiet compact" data-action="director-settings">${director.connected()?'管理 AI 服务':'连接 AI 服务'}</button>
@@ -183,7 +184,7 @@ function settings(current){
     <details class="panel settings-detail" id="install-settings"><summary>安装到设备 <span>手机与电脑都能使用</span></summary>
       <p class="install-help"><strong>iPhone / iPad</strong>：Safari 打开本站 → 分享 → 添加到主屏幕。</p><p class="install-help"><strong>Android / 电脑 Chrome</strong>：浏览器菜单 → 安装应用。</p><p class="install-help">首次在线加载后可离线使用。若主屏幕与浏览器的进度不同，用备份文件导入即可。</p>
     </details>
-    <details class="panel settings-detail" id="cloud-settings" ${managed&&cloud.hosted()?'hidden':''} ${cloud.showSettings()||syncClient&&!cloud.hosted()?'open':''}><summary>高级：个人同步 <span>${syncClient&&!cloud.hosted()?esc(connection):'可选 · 自有 GitHub 私有库'}</span></summary>
+    <details class="panel settings-detail" id="cloud-settings" ${managed&&cloud.hosted()?'hidden':''} ${cloud.showSettings()||personalConnected?'open':''}><summary>高级：个人同步 <span>${personalConnected?esc(connection):'可选 · 自有 GitHub 私有库'}</span></summary>
     ${cloud.hosted()?'<p class="muted">上方提供本站账号同步，无需创建仓库。若要改用自有仓库，请先退出账号同步，再配置独立服务。</p><button class="quiet" data-cloud="service">配置自有仓库服务</button>':cloud.panel()}
     <details class="disclosure" id="advanced-sync"><summary>手动连接私有库</summary>
       <p class="muted">旧方式仅保留本页连接，不记住令牌。GitHub登录用户无需填写。</p><div class="notice">${esc(connection)}</div>
@@ -201,6 +202,7 @@ function render(){
   byId('page-caption').textContent=names[page];document.title=`${names[page]} · 万象档案`;
   document.querySelectorAll('#nav a').forEach(link=>{if(link.dataset.page===page)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
   main.removeAttribute('aria-busy');document.querySelector('.topbar [data-action=new]').disabled=Boolean(fatal);
+  byId('account-entry').disabled=Boolean(fatal);
   if(fatal){
     byId('local-state').textContent='存档未打开';
     const recoverable=['corrupt','legacy_corrupt'].includes(fatal.code);

@@ -85,3 +85,35 @@ test('账号撤销、身份变化、错误口令均不覆盖云档案',async con
   assert.equal((await service.call('write',{content},another.credential)).status,401);
   assert.equal(service.archives.read(101).content,content);
 });
+test('首批账号白名单只接受已验证的 GitHub 数字编号，不为其他访客创建云档案',async context=>{
+  const service=accountFixture({allowedUsers:'101'});context.after(service.close);
+  const owner=await service.login('alice');
+  assert.equal(owner.userId,101);
+  const rejected=await service.login('bob');
+  assert.equal(rejected.error,'account_not_enabled');assert.equal(rejected.credential,undefined);
+  assert.equal(service.query('SELECT COUNT(*) AS count FROM player_archives')[0].count,0);
+  const content=await encrypted('permitted-only');
+  assert.equal((await service.call('write',{content},owner.credential)).status,200);
+  assert.equal((await service.call('read',{userId:101},owner.credential)).status,400);
+  assert.equal(service.archives.read(202),null);
+});
+test('账号白名单错误必须阻止启动，不能因空值或格式错误开放所有账号',context=>{
+  const {env,store,archives,fetcher}=fixture(context);
+  for(const invalid of ['', ' ', '0', '-1', 'alice', '101,', '1e2', '9007199254740992', 101, ['101'], Array(101).fill('101').join(',')]){
+    assert.throws(()=>createCloudService({env:{...env,WANXIANG_ALLOWED_USER_IDS:invalid},store,archives,fetcher}),/WANXIANG_ALLOWED_USER_IDS/);
+  }
+  assert.doesNotThrow(()=>createCloudService({env:{...env,WANXIANG_ALLOWED_USER_IDS:'101, 202'},store,archives,fetcher}));
+  assert.throws(()=>createCloudService({env:{...env,WANXIANG_MODE:'personal',WANXIANG_ALLOWED_USER_IDS:'101'},store,archives,fetcher}),/WANXIANG_ALLOWED_USER_IDS/);
+});
+test('撤销白名单权限立即阻断既有会话但保留原来的密文与其他账号',async context=>{
+  const service=fixture(context),owner=await service.login('alice');
+  const content=await encrypted('retained-after-access-removed');
+  await service.call('write',{content},owner.credential);
+  const restricted=createCloudService({env:{...service.env,WANXIANG_ALLOWED_USER_IDS:'202'},store:service.store,archives:service.archives,fetcher:service.fetcher});
+  const response=await restricted(new Request('https://accounts.example/api/cloud/read',{
+    method:'POST',headers:{Origin:'https://app.example','Content-Type':'application/json',Authorization:`Bearer ${owner.credential}`},body:'{}',
+  }));
+  assert.equal(response.status,403);assert.equal((await response.json()).error,'account_not_enabled');
+  assert.equal((await service.call('read',{},owner.credential)).status,401);
+  assert.equal(service.archives.read(101).content,content);assert.equal(service.archives.read(202),null);
+});

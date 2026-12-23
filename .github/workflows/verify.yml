@@ -36,7 +36,7 @@ jobs:
           npx wrangler deploy --dry-run --config cloud/accounts.toml --outdir "$PWD/.local/accounts-build"
           WORKER_BUNDLE="$PWD/.local/accounts-build/worker.js" node scripts/worker-smoke.mjs --accounts
       - name: Verify desktop, phone, offline and AI task flows
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: |
           node scripts/serve.mjs --dist &
           server_pid=$!
@@ -50,6 +50,7 @@ jobs:
           npm run test:archive
           npm run test:migration -- --dist
           npm run test:accounts -- --dist
+          npm run test:account-config
           npm run test:cloud
           npm run test:cloud-soak
           npm run test:cloud-retry

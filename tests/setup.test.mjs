@@ -128,6 +128,7 @@ for(const mode of ['personal','accounts'])test(`一次性${mode}启用向导全�
     if(accounts){
       assert.equal(deployment.args.some(arg=>arg.startsWith('WANXIANG_USER_ID:')||arg.startsWith('WANXIANG_REPO_ID:')),false);
       assert.ok(deployment.args.includes('cloud/accounts.toml'));
+      assert.ok(deployment.args.includes('WANXIANG_ALLOWED_USER_IDS:101'));
       assert.equal(calls.some(call=>call.tool==='gh'&&call.args[1]==='repos/yiy1x/wanxiang-vault'),false);
     }else{assert.ok(deployment.args.includes('WANXIANG_USER_ID:101'));assert.ok(deployment.args.includes('WANXIANG_REPO_ID:202'));}
     assert.ok(calls.some(call=>call.tool==='gh'&&call.args[0]==='variable'&&call.args.includes(second.deployed)));

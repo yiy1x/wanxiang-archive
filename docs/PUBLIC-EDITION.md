@@ -61,6 +61,8 @@ npm run cloud:setup -- --accounts --wrangler ./node_modules/wrangler/bin/wrangle
 
 必须设置：`WANXIANG_MODE=accounts`、`WANXIANG_WEB_URL`、`WANXIANG_CLIENT_ID`；仅服务端secret：`WANXIANG_CLIENT_SECRET`、32字节base64 `WANXIANG_SESSION_KEY`。公开模式不得设置个人USER_ID、REPO_ID、VAULT_NAME和APP_SLUG。向导生成唯一Worker名，重试保留原名和会话密钥，不改现有其他项目。
 
+v1.6.1 起，向导还设置 `WANXIANG_ALLOWED_USER_IDS`，首次仅允许管理员本人的已验证 GitHub 数字账号使用云同步。可明确配置多个逗号分隔的数字编号，其他账号登录会得到未开通提示，不会读到任何已有云档。移除该变量才表示面向所有账号开放；空值或非法格式会阻止启动。详见[账号同步步骤](ACCOUNT-SYNC.md)。
+
 部署验证成功后，为前端源码库设置**非敏感**仓库变量 `WANXIANG_ACCOUNT_ORIGIN`，GitHub Actions检查后发布。不要把secret写到此变量或前端。发布只接受HTTPS根地址。作者不替用户注册、确认权限或付费。
 
 ### 运营边界

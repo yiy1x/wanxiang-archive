@@ -3,8 +3,8 @@ import {createCloudService} from '../../cloud/service.mjs';
 import {accountStore,sessionStore} from '../../cloud/store.mjs';
 import {pkce,verifier} from '../../app/js/cloud-client.js';
 
-export function accountFixture({origin='https://app.example',path='/'}={}){
-  const env={WANXIANG_WEB_URL:origin+path,WANXIANG_MODE:'accounts',WANXIANG_CLIENT_ID:'Iv1_accounts_fixture',WANXIANG_CLIENT_SECRET:'synthetic-client-for-account-fixture',WANXIANG_SESSION_KEY:btoa('12345678901234567890123456789012')};
+export function accountFixture({origin='https://app.example',path='/',allowedUsers}={}){
+  const env={WANXIANG_WEB_URL:origin+path,WANXIANG_MODE:'accounts',WANXIANG_CLIENT_ID:'Iv1_accounts_fixture',WANXIANG_CLIENT_SECRET:'synthetic-client-for-account-fixture',WANXIANG_SESSION_KEY:btoa('12345678901234567890123456789012'),...(allowedUsers!==undefined?{WANXIANG_ALLOWED_USER_IDS:allowedUsers}:{})};
   let time=Date.now();
   const db=new DatabaseSync(':memory:');
   const query=(statement,...params)=>db.prepare(statement).all(...params);

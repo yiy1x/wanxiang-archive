@@ -27,6 +27,13 @@ function configuration(env){
   const mode=env.WANXIANG_MODE||'personal';
   if(!['personal','accounts'].includes(mode))throw new Error('WANXIANG_MODE');
   const accounts=mode==='accounts';
+  let allowedUsers=null;
+  if(env.WANXIANG_ALLOWED_USER_IDS!==undefined){
+    if(!accounts||typeof env.WANXIANG_ALLOWED_USER_IDS!=='string'||env.WANXIANG_ALLOWED_USER_IDS.length>2000)throw new Error('WANXIANG_ALLOWED_USER_IDS');
+    const values=env.WANXIANG_ALLOWED_USER_IDS.split(',').map(value=>value.trim());
+    if(!values.length||values.length>100||values.some(value=>!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value))))throw new Error('WANXIANG_ALLOWED_USER_IDS');
+    allowedUsers=new Set(values.map(Number));
+  }
   const ownerId=Number(env.WANXIANG_USER_ID),repoId=Number(env.WANXIANG_REPO_ID);
   if(accounts&&(env.WANXIANG_USER_ID||env.WANXIANG_REPO_ID||env.WANXIANG_VAULT_NAME||env.WANXIANG_APP_SLUG))throw new Error('独立账号服务不能配置个人仓库。');
   if(!accounts&&![ownerId,repoId].every(value=>Number.isSafeInteger(value)&&value>0))throw new Error('WANXIANG_USER_ID / WANXIANG_REPO_ID');
@@ -36,7 +43,7 @@ function configuration(env){
   if(!/^[a-zA-Z0-9_-]{8,100}$/.test(clientId||'')||!clientSecret||clientSecret.length<20)throw new Error('GitHub App credentials');
   const key=bytes(env.WANXIANG_SESSION_KEY||'');
   if(key.length!==32)throw new Error('WANXIANG_SESSION_KEY');
-  return {site,ownerId,repoId,repo,clientId,clientSecret,key,accounts};
+  return {site,ownerId,repoId,repo,clientId,clientSecret,key,accounts,allowedUsers};
 }
 
 function envelope(value){
@@ -68,7 +75,7 @@ async function readBody(request,limit){
 
 export function createCloudService({env,store,archives,fetcher=fetch,now=Date.now}){
   const config=configuration(env);
-  const {site,ownerId,repoId,repo,clientId,clientSecret,accounts}=config;
+  const {site,ownerId,repoId,repo,clientId,clientSecret,accounts,allowedUsers}=config;
   if(accounts&&(!archives?.read||!archives?.save))throw new Error('需要独立的账号存档库。');
   const key=crypto.subtle.importKey('raw',config.key,'AES-GCM',false,['encrypt','decrypt']);
   const binding=accounts?`${site.href}:${clientId}:accounts`:`${site.href}:${clientId}:${ownerId}:${repoId}:${repo}`;
@@ -148,7 +155,10 @@ export function createCloudService({env,store,archives,fetcher=fetch,now=Date.no
   }
   async function authenticate(tokens){
     const user=await identity(tokens);
-    if(accounts)return {...tokens,...user};
+    if(accounts){
+      if(allowedUsers&&!allowedUsers.has(user.userId))reject(403,'account_not_enabled');
+      return {...tokens,...user};
+    }
     if(user.userId!==ownerId)reject(403,'wrong_account');
     await checkInstallation(tokens);
     const session={...tokens,login:user.login};
@@ -175,6 +185,7 @@ export function createCloudService({env,store,archives,fetcher=fetch,now=Date.no
   async function accountRequest(id,session,operation,body){
     const user=await identity(session);
     if(user.userId!==session.userId||!store.get(id,now()))reject(401,'login_required');
+    if(allowedUsers&&!allowedUsers.has(user.userId)){store.remove(id);reject(403,'account_not_enabled');}
     if(operation==='session')return profile({...session,login:user.login});
     if(operation==='read'){
       const file=archives.read(user.userId);

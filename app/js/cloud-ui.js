@@ -28,7 +28,13 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
   let lastSynced='',pendingRevocation=null,installUrl='',sessionStamp=controlStamp();
   const control=new AbortController();
   const current=()=>session&&client&&isCurrent(client)&&sessionStamp===controlStamp();
-  const refresh=()=>{if(location.hash==='#settings'){render();if(!hosted&&['authorizing','checking','locked','probe-error'].includes(phase)&&byId('cloud-settings'))byId('cloud-settings').open=true;}};
+  const updateEntry=()=>{
+    const entry=byId('account-entry');
+    entry.hidden=!hosted;
+    entry.textContent=session?'我的账号':'登录同步';
+    entry.setAttribute('aria-label',session?`管理 ${session.account.login} 的账号与同步`:'登录 GitHub，同步手机与电脑');
+  };
+  const refresh=()=>{updateEntry();if(location.hash==='#settings'){render();if(!hosted&&['authorizing','checking','locked','probe-error'].includes(phase)&&byId('cloud-settings'))byId('cloud-settings').open=true;}};
   const message=(text,error=false)=>{detail=text;if(error)toast(text,true);refresh();};
   function checkAccount(account){
     const bound=archiveBinding();
@@ -108,6 +114,7 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
     await probeArchive(request);
   }
   async function init(){
+    updateEntry();
     const query=new URL(location.href).searchParams;
     if(query.has('code')||query.has('error')){
       const clean=new URL(location.href);for(const field of ['code','state','error','error_description'])clean.searchParams.delete(field);
@@ -145,12 +152,12 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
   }
   async function failed(target,error){
     if(target!==client)return;
-    if(error.code==='wrong_account'){
+    if(['wrong_account','account_not_enabled'].includes(error.code)){
       version++;stopSync();client=null;key=null;remember=false;remembered=false;phase='error';
       const credential=session?.credential;session=null;
       if(credential)cloudRequest(origin,'logout',{},credential).catch(()=>{});
       try{await forgetDevice(credential);}catch{}
-      status('账号不匹配 · 已停止同步');
+      status(error.code==='account_not_enabled'?'账号未开通 · 已停止同步':'账号不匹配 · 已停止同步');
     }else if(error.status===401){
       const credential=session?.credential;
       version++;stopSync();session=null;client=null;key=null;remember=false;remembered=false;
@@ -176,7 +183,7 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
       ${!account&&installUrl?`<p class="cloud-footnote"><a href="${esc(installUrl)}" target="_blank" rel="noopener noreferrer">安装 GitHub App，仅选择存档库</a></p>`:''}
       ${phase==='connected'?`<p class="muted">上次同步 ${esc(lastSynced)} · 探索完成后自动保存到云端</p>`:''}
       ${manual?'<p class="cloud-footnote">当前使用本页手动连接。断开后可以改用 GitHub 登录。</p><button class="quiet" data-cloud="manual">管理手动连接</button>':''}
-      ${!account&&!manual?`<button class="primary cloud-primary" data-cloud="login" ${busy?'disabled':''}>${busy?'正在连接…':origin?'使用 GitHub 登录':'配置个人同步'}</button><p class="cloud-footnote">${hosted?'仅验证 GitHub 身份，不需要创建仓库或授权仓库读写。':origin?'此服务仅支持管理员配置的账号与私有库。':'无需连接也能完整游玩；换设备可以先用加密备份。'}</p>`:''}
+      ${!account&&!manual?`<button class="primary cloud-primary" data-cloud="login" ${busy?'disabled':''}>${busy?'正在连接…':origin?'使用 GitHub 登录':'配置个人同步'}</button><p class="cloud-footnote">${hosted?'电脑、手机使用同一个 GitHub 账号。首次在每台设备输入同一份存档口令，不需要创建仓库或填写令牌。':origin?'此服务仅支持管理员配置的账号与私有库。':'无需连接也能完整游玩；换设备可以先用加密备份。'}</p>`:''}
       ${account&&!key&&newArchive===null?`<button class="primary" data-cloud="probe" ${busy?'disabled':''}>${busy?'正在确认…':'重试读取云存档'}</button>`:''}
       ${account&&!key&&newArchive!==null?`<form id="cloud-unlock-form"><label>${newArchive?'设置存档口令':'存档口令'}<input name="password" type="password" required minlength="12" maxlength="200" autocomplete="off" placeholder="至少12字符，两台设备使用相同口令"></label>
         ${newArchive?'<label>再次输入口令<input name="confirmation" type="password" required minlength="12" maxlength="200" autocomplete="off"></label>':''}

@@ -11,6 +11,7 @@ const messages={
   archive_missing:'此前的云存档没有找到。请确认仓库与备份，再决定是否重新建档。',
   network:'暂时连不上登录服务。网络恢复后会重试同步。',
   identity_failed:'GitHub 暂时无法确认账号，请稍后再试。',wrong_service:'同步服务类型与当前入口不符，未连接。',
+  account_not_enabled:'此 GitHub 账号尚未开通云同步。本机进度不受影响，请使用已开通的账号。',
 };
 export class CloudError extends Error {
   constructor(code,status=0){super(messages[code]||'登录服务暂不可用，请稍后重试。');this.code=code;this.status=status;}
