@@ -77,4 +77,4 @@ npm run cloud:setup -- --accounts --wrangler ./node_modules/wrangler/bin/wrangle
 
 技术参考：[MDN 存储配额与回收](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria)、[GitHub App 身份登录](https://docs.github.com/en/apps/creating-github-apps/writing-code-for-a-github-app/building-a-login-with-github-button-with-a-github-app)、[GitHub user token与PKCE](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app)。本机路径分隔仅防误混档，不是同源脚本安全隔离。
 
-多人模式覆盖两名合成玩家、同账号两设备、错误账号切换拒绝、按账号条件写入与冲突合并、不申请仓库权限、用户token刷新/撤销、Workerd/SQLite真实本地运行和两种管理员向导隔离测试。另有一小时全量轮测和持续双标签长测；最终记录见 [验证报告](VERIFICATION.md)。
+多人模式覆盖两名合成玩家、同账号两设备、错误账号切换拒绝、按账号条件写入与冲突合并、不申请仓库权限、用户token刷新/撤销、Workerd/SQLite真实本地运行和两种管理员向导隔离测试。发布包已完成一小时 90/90 套件检查、本机双标签 165 轮、三内核双设备加密同步 355 轮；结果及适用范围见 [验证报告](VERIFICATION.md)。
