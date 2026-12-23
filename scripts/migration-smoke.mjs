@@ -32,7 +32,8 @@ const server=createServer(async(request,response)=>{
     const relative=path.slice(scope.length)||'index.html';
     const file=resolve(root,relative);
     if(!file.startsWith(root+sep))throw new Error('path');
-    const content=revision===1&&relative==='index.html'?oldHtml:revision===1&&relative==='legacy.js'?oldScript:revision===1&&relative==='sw.js'?oldWorker:await readFile(file);
+    let content=revision===1&&relative==='index.html'?oldHtml:revision===1&&relative==='legacy.js'?oldScript:revision===1&&relative==='sw.js'?oldWorker:await readFile(file);
+    if(revision===2&&relative==='sw.js')content=content.toString()+"\nself.addEventListener('activate',event=>event.waitUntil(new Promise(resolve=>setTimeout(resolve,250))));";
     const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
     response.writeHead(200,{'Content-Type':types[extname(file)]||'text/plain','Cache-Control':'no-store'});response.end(content);
   }catch{response.writeHead(404);response.end();}
@@ -49,7 +50,21 @@ try{
   await old.reload();await old.locator('#draft').fill('旧页面尚未提交的兴趣');
   const first=await old.evaluate(()=>localStorage.getItem('wanxiang-state-v1'));
   revision=2;
-  await old.evaluate(async()=>{await(await navigator.serviceWorker.getRegistration()).update();});
+  await old.evaluate(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration();
+    const activated=new Promise((resolve,reject)=>registration.addEventListener('updatefound',()=>{
+      const worker=registration.installing;
+      worker.addEventListener('statechange',()=>{
+        if(worker.state==='activated')resolve();
+        if(worker.state==='redundant')reject(new Error('New application shell failed to activate'));
+      });
+    },{once:true}));
+    await registration.update();await activated;
+  });
+  await old.waitForFunction(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration();
+    return registration.active?.state==='activated'&&navigator.serviceWorker.controller===registration.active;
+  });
   await old.waitForFunction(async oldName=>!(await caches.keys()).includes(oldName),prefix+'legacy-fixture');
   assert.equal(await old.locator('#draft').inputValue(),'旧页面尚未提交的兴趣');
   const current=await context.newPage();await current.goto(origin+scope+'#settings');await current.locator('.archive-panel').waitFor();
@@ -73,5 +88,10 @@ try{
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
   await current.reload();await current.locator('#main[data-view]').waitFor();assert.deepEqual(await savedState(current),expected);
   assert.deepEqual(errors,[]);
-  console.log(`MIGRATION PASS ${engine}: real Service Worker upgrade from isolated v1.5 storage fixture; unsent draft untouched; late legacy writes absorbed; original retained; new page writes IndexedDB only; offline reopen.`);
+  console.log(`MIGRATION PASS ${engine}: real Service Worker upgrade with delayed activation and confirmed controller takeover; unsent draft untouched; late legacy writes absorbed; original retained; IndexedDB only; offline reopen.`);
+}catch(error){
+  for(const context of browser.contexts())for(const page of context.pages()){
+    console.error('MIGRATION DIAGNOSTIC',await page.title().catch(()=>''),await page.locator('h1,h2,.error-box,#count').allTextContents().catch(()=>[]));
+  }
+  console.error('Page errors',errors);throw error;
 }finally{await browser.close();if(server.listening){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}}
