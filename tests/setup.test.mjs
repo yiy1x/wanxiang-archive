@@ -8,6 +8,7 @@ import {mkdtemp,writeFile,readFile,rm,stat} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {runInNewContext} from 'node:vm';
 
 const setupScript=resolve(import.meta.dirname,'../scripts/setup-cloud.mjs');
 const mockGh=`#!/usr/bin/env node
@@ -22,8 +23,9 @@ const mockWrangler=`import {appendFileSync,existsSync} from 'node:fs';
 const args=process.argv.slice(2);
 appendFileSync('calls.jsonl',JSON.stringify({tool:'wrangler',args})+'\\n');
 if(args[0]==='login'){
-  console.log('https://dash.cloudflare.com/oauth2/auth?state=synthetic');
-  setTimeout(()=>console.log('synthetic login complete'),350);
+  process.stdout.write('https://dash.cloudflare.com/oauth2/');
+  setTimeout(()=>console.log('auth?state=synthetic'),30);
+  setTimeout(()=>{if(existsSync('fail-login'))process.exit(7);console.log('synthetic login complete');},500);
 }else if(args[0]==='deploy'){
   if(existsSync('fail-deploy'))process.exit(7);
   console.log('https://'+args[args.indexOf('--name')+1]+'.synthetic.workers.dev');
@@ -82,7 +84,8 @@ for(const mode of ['personal','accounts'])test(`一次性${mode}启用向导全�
     const registration=html.match(/apps\/new\?state=([a-f0-9]{64})/)[1];
     const manifest=JSON.parse(html.match(/name="manifest" value="([^"]+)"/)[1].replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&amp;','&'));
     assert.equal(manifest.public,accounts);assert.deepEqual(manifest.default_permissions,accounts?{}:{contents:'write',metadata:'read'});
-    const token=(await(await fetch(origin+'/setup.js')).text()).match(/const token="([a-f0-9]{64})"/)[1];
+    const clientScript=await(await fetch(origin+'/setup.js')).text();
+    const token=clientScript.match(/const token="([a-f0-9]{64})"/)[1];
     const status=async()=>await(await fetch(origin+'/api/status')).json();
     const post=(operation,headers={})=>fetch(origin+'/api/'+operation,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Setup-Token':token,...headers},body:'{}'});
     const callback=(code,state=registration)=>fetch(`${origin}/callback?state=${state}&code=${code}`,{redirect:'manual'});
@@ -105,12 +108,27 @@ for(const mode of ['personal','accounts'])test(`一次性${mode}启用向导全�
     assert.equal((await stat(secretPath)).mode&0o777,0o600);
     assert.equal((await stat(join(directory,'.local'))).mode&0o777,0o700);
     assert.equal(JSON.stringify(await status()).includes(saved.clientSecret),false);
-    assert.equal((await post('login')).status,200);
+    const elements=new Map(),navigation=[];
+    const buttons=['login','deploy','publish'].map(operation=>({dataset:{operation},disabled:false,addEventListener:(name,callback)=>{if(name==='click')buttons.find(button=>button.dataset.operation===operation).click=callback;}}));
+    const refresh=runInNewContext(clientScript+';refresh;',{
+      document:{getElementById:id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);},querySelectorAll:()=>buttons},
+      location:{assign:target=>navigation.push(target)},
+      fetch:(path,options)=>fetch(origin+path,{...options,headers:{Origin:origin,...options?.headers}}),setInterval:()=>{},
+    });
+    await refresh();assert.equal(navigation.length,0);
+    await buttons.find(button=>button.dataset.operation==='login').click();
     for(let count=0;count<40&&!(await status()).authorization;count++)await delay(20);
     assert.equal((await status()).authorization,'https://dash.cloudflare.com/oauth2/auth?state=synthetic');
+    await refresh();await refresh();assert.deepEqual(navigation,['https://dash.cloudflare.com/oauth2/auth?state=synthetic']);
     assert.equal((await post('deploy')).status,400);
     for(let count=0;count<60&&(await status()).busy;count++)await delay(20);
     assert.equal((await status()).busy,false);
+    await writeFile(join(directory,'fail-login'),'synthetic timeout');
+    assert.equal((await post('login')).status,200);
+    for(let count=0;count<60&&(await status()).busy;count++)await delay(20);
+    assert.equal((await status()).authorization,'');assert.match((await status()).message,/重新打开授权/);
+    await refresh();assert.equal(elements.get('authorization').textContent,'');assert.equal(navigation.length,1);
+    await rm(join(directory,'fail-login'));
     await writeFile(join(directory,'fail-deploy'),'synthetic failure');
     assert.equal((await post('deploy')).status,400);
     assert.equal((await status()).busy,false);assert.equal((await status()).deployed,'');
@@ -122,6 +140,7 @@ for(const mode of ['personal','accounts'])test(`一次性${mode}启用向导全�
     assert.equal((await status()).deployed,`https://${second.workerName}.synthetic.workers.dev`);
     assert.equal((await post('publish')).status,200);
     const calls=(await readFile(join(directory,'calls.jsonl'),'utf8')).trim().split('\n').map(line=>JSON.parse(line));
+    for(const login of calls.filter(call=>call.tool==='wrangler'&&call.args[0]==='login'))assert.deepEqual(login.args,['login','--browser=false','--scopes','account:read','user:read','workers_scripts:write']);
     const secret=calls.find(call=>call.tool==='secret-input');
     assert.deepEqual(secret.keys.sort(),['WANXIANG_CLIENT_SECRET','WANXIANG_SESSION_KEY']);assert.equal(secret.keyLength,32);
     const deployment=calls.find(call=>call.tool==='wrangler'&&call.args[0]==='deploy');

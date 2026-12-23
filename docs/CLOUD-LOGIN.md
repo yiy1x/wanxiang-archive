@@ -46,7 +46,9 @@ npm run cloud:setup -- --wrangler ./node_modules/wrangler/bin/wrangler.js
 
 ### 2. 登录 Cloudflare
 
-向导调用 `wrangler login --browser=false`，显示官方 Cloudflare 登录链接。自己登录并核对权限；标准 Wrangler 授权可管理账号 Workers 资源，并非由本应用限制为一项Worker。向导的部署命令只针对独立的万象登录服务。账号注册、授权和付费变更都不能由页面静默完成。首次使用 Cloudflare Workers 的账号可能需要先在控制台开通自己的 `workers.dev` 子域名。
+先通过向导里的稳定链接登录或注册 Cloudflare，再回到向导点击「我已登录，打开 Cloudflare 授权」。此时才启动 `wrangler login --browser=false`，生成后自动进入官方授权页，需在两分钟内完成；超时回向导重开即可，不需要在聊天里传送密码或令牌。
+
+向导显式限定 `account:read`、`user:read`、`workers_scripts:write`，Wrangler另附正常续期需要的 `offline_access`。不使用工具默认的账单、邮件、域名及其他产品写权限。Workers 脚本管理仍是账号范围，并非限制为一项Worker；向导的部署命令只针对独立的万象同步服务。账号注册、授权和付费变更都不能由页面静默完成。首次使用 Cloudflare Workers 的账号可能需要先在控制台开通自己的 `workers.dev` 子域名。
 
 ### 3. 部署独立服务
 
