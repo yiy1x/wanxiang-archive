@@ -1,5 +1,6 @@
 const encoder=new TextEncoder(), decoder=new TextDecoder();
 const ITERATIONS=310000;
+export const MAX_BACKUP_BYTES=64*1024*1024;
 export function toBase64(bytes) {
   let binary='';
   for(let offset=0;offset<bytes.length;offset+=8192) binary+=String.fromCharCode(...bytes.subarray(offset,offset+8192));
@@ -21,7 +22,7 @@ export async function encrypt(value,password) {
   return {format:'wanxiang-encrypted',version:1,kdf:'PBKDF2-SHA256',iterations:ITERATIONS,salt:toBase64(salt),iv:toBase64(iv),data:toBase64(new Uint8Array(ciphertext))};
 }
 export async function decrypt(envelope,password) {
-  if(envelope?.format!=='wanxiang-encrypted'||envelope.version!==1||envelope.kdf!=='PBKDF2-SHA256'||envelope.iterations!==ITERATIONS||typeof envelope.data!=='string'||envelope.data.length>12000000) throw new Error('不支持或过大的加密存档。');
+  if(envelope?.format!=='wanxiang-encrypted'||envelope.version!==1||envelope.kdf!=='PBKDF2-SHA256'||envelope.iterations!==ITERATIONS||typeof envelope.data!=='string'||envelope.data.length>MAX_BACKUP_BYTES||typeof envelope.salt!=='string'||envelope.salt.length!==24||typeof envelope.iv!=='string'||envelope.iv.length!==16) throw new Error('不支持或过大的加密存档。');
   try {
     const salt=fromBase64(envelope.salt),iv=fromBase64(envelope.iv);
     if(salt.length!==16||iv.length!==12) throw new Error('invalid');

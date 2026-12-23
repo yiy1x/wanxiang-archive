@@ -5,13 +5,15 @@ import {setTimeout as sleep} from 'node:timers/promises';
 
 const exec=promisify(execFile);
 const started=Date.now(),duration=60*60*1000,ends=started+duration;
+const name=process.env.VALIDATION_NAME||'cloud-hour';
+if(!/^[a-z0-9-]+$/.test(name))throw new Error('Validation name must be a safe filename.');
 const suites=[
   {name:'unit',args:['--test',...(await readdir('tests')).filter(name=>name.endsWith('.test.mjs')).map(name=>`tests/${name}`)]},
-  ...['cloud','board','game','browser','director','friendly','update','library'].map(name=>({name,args:[`scripts/${name}-smoke.mjs`]})),
-  ...(process.env.MINIFLARE_MODULE?[{name:'worker',args:['scripts/worker-smoke.mjs']}]:[]),
+  ...['archive','migration','accounts','cloud','board','game','browser','director','friendly','update','library','offline'].map(name=>({name,args:[`scripts/${name}-smoke.mjs`,...(process.env.TEST_DIST&&['migration','accounts','offline'].includes(name)?['--dist']:[])]})),
+  ...(process.env.MINIFLARE_MODULE?[{name:'worker',args:['scripts/worker-smoke.mjs']},{name:'accounts-worker',args:['scripts/worker-smoke.mjs','--accounts']}]:[]),
 ];
 await mkdir('test-results',{recursive:true});
-const output='test-results/cloud-hour.log';
+const output=`test-results/${name}.log`;
 await writeFile(output,`${new Date(started).toISOString()} START one-hour independent validation\n`);
 const results=[];
 let round=0;
@@ -37,8 +39,8 @@ try{
   }while(Date.now()<ends);
   await log(`FINAL full hour elapsed; ${round} rounds / ${results.length} successful suites`);
   const summary={started:new Date(started).toISOString(),completed:new Date().toISOString(),elapsedSeconds:Math.round((Date.now()-started)/1000),rounds:round,suites:results.length,results};
-  await writeFile('test-results/cloud-hour.json',JSON.stringify(summary,null,2));
+  await writeFile(`test-results/${name}.json`,JSON.stringify(summary,null,2));
 }catch(error){
-  await writeFile('test-results/cloud-hour.json',JSON.stringify({started:new Date(started).toISOString(),failed:new Date().toISOString(),elapsedSeconds:Math.round((Date.now()-started)/1000),results},null,2));
+  await writeFile(`test-results/${name}.json`,JSON.stringify({started:new Date(started).toISOString(),failed:new Date().toISOString(),elapsedSeconds:Math.round((Date.now()-started)/1000),results},null,2));
   throw error;
 }

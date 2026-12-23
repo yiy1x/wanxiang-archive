@@ -1,7 +1,8 @@
-import { CLOUD_ORIGIN } from './cloud-config.js';
+import { CLOUD_ORIGIN,ACCOUNT_ORIGIN } from './cloud-config.js';
 import { cloudOrigin,cloudRequest,authorizeUrl,verifier,pkce,profile,archiveFile,CloudSync } from './cloud-client.js';
 import { unlockKey } from './crypto.js';
 import { loadDevice,rememberDevice,forgetDevice } from './trusted-device.js';
+import { info,checkBinding } from './storage.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const byId=id=>document.getElementById(id);
@@ -10,23 +11,32 @@ const docs='https://github.com/yiy1x/wanxiang-archive/blob/main/docs/CLOUD-LOGIN
 const controlKey='wanxiang-cloud-control';
 function controlStamp(){try{return localStorage.getItem(controlKey)||'';}catch{return '';}}
 function savedOrigin(){try{return localStorage.getItem('wanxiang-cloud-origin')||'';}catch{return '';}}
-function archiveBinding(){try{return JSON.parse(localStorage.getItem('wanxiang-cloud-binding')||'null');}catch{return null;}}
-function saveBinding(account){try{localStorage.setItem('wanxiang-cloud-binding',JSON.stringify({userId:account.userId,repoId:account.repoId,login:account.login}));}catch{}}
+function savedMode(){try{return localStorage.getItem('wanxiang-cloud-mode')||'';}catch{return '';}}
+function archiveBinding(){
+  const local=info();
+  if(local?.binding)return local.binding;
+  if(local?.migratedAt)try{return JSON.parse(localStorage.getItem('wanxiang-cloud-binding')||'null');}catch{}
+  return null;
+}
 
 export function setupCloud({setClient,stopSync,synchronize,status,toast,render,isCurrent,manualConnection=()=>''}){
-  let origin='';try{origin=cloudOrigin(savedOrigin()||CLOUD_ORIGIN);}catch{}
+  let accountOrigin='';try{if(ACCOUNT_ORIGIN)accountOrigin=cloudOrigin(ACCOUNT_ORIGIN);}catch{}
+  const binding=archiveBinding();
+  let hosted=Boolean(accountOrigin&&(binding?binding.mode==='accounts':savedMode()==='accounts'||!savedOrigin()&&savedMode()!=='personal'));
+  let origin='';try{origin=hosted?accountOrigin:cloudOrigin(savedOrigin()||CLOUD_ORIGIN);}catch{}
   let session=null,key=null,client=null,remember=false,remembered=false,phase='local',detail='',newArchive=null,version=0,saving=null,unlocking=false;
   let lastSynced='',pendingRevocation=null,installUrl='',sessionStamp=controlStamp();
   const control=new AbortController();
   const current=()=>session&&client&&isCurrent(client)&&sessionStamp===controlStamp();
-  const refresh=()=>{if(location.hash==='#settings')render();};
+  const refresh=()=>{if(location.hash==='#settings'){render();if(!hosted&&['authorizing','checking','locked','probe-error'].includes(phase)&&byId('cloud-settings'))byId('cloud-settings').open=true;}};
   const message=(text,error=false)=>{detail=text;if(error)toast(text,true);refresh();};
   function checkAccount(account){
     const bound=archiveBinding();
-    if(bound&&(bound.userId!==account.userId||bound.repoId!==account.repoId))throw new Error('本机档案已关联另一个账号或仓库。请先导出备份，不会自动混合两个档案。');
+    if(hosted!==(account.mode==='accounts'))throw new Error('返回的同步服务类型不符，请核对连接设置。');
+    checkBinding(bound,{mode:account.mode||'personal',origin,userId:account.userId,repoId:account.repoId});
   }
   function serviceDialog(){
-    byId('cloud-service-form').elements.origin.value=origin;
+    byId('cloud-service-form').elements.origin.value=hosted?savedOrigin():origin;
     byId('cloud-service-dialog').showModal();
   }
   async function startLogin(){
@@ -39,6 +49,7 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
     try{
       const secret=verifier(),challenge=await pkce(secret);
       const result=await cloudRequest(origin,'start',{challenge},'',{signal:control.signal});
+      if(hosted!==(result.mode==='accounts')||result.mode&&result.mode!=='accounts')throw new Error('服务类型与当前入口不符，请核对服务设置。');
       const redirect=new URL(result.redirectUri);
       const expected=new URL('./',location.href).href;
       if(redirect.href!==expected)throw new Error('登录服务的回调网址与当前页面不一致，请检查部署配置。');
@@ -92,7 +103,7 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
     if(request!==version){if(typeof result.credential==='string')cloudRequest(origin,'logout',{},result.credential).catch(()=>{});return;}
     const account=profile(result);
     if(typeof result.credential!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(result.credential))throw new Error('登录服务返回格式不正确。');
-    checkAccount(account);
+    try{checkAccount(account);}catch(error){cloudRequest(origin,'logout',{},result.credential).catch(()=>{});throw error;}
     session={account,credential:result.credential};
     await probeArchive(request);
   }
@@ -106,6 +117,7 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
       try{await finishLogin(query,request);}catch(error){if(request===version){phase=session?'locked':'local';message(error.message,true);}}
       return;
     }
+    if(!origin)return;
     const request=version;
     let saved;
     try{saved=await loadDevice();}catch(error){detail=error.message;refresh();return;}
@@ -120,7 +132,7 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
   async function synced(target,pending=false){
     if(target!==client||!current())return;
     phase=pending?'pending':'connected';detail='';lastSynced=new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
-    saveBinding(session.account);refresh();
+    refresh();
     if(!remember||remembered||saving)return;
     const request=version,value={origin,credential:session.credential,account:session.account,key};
     saving=(async()=>{
@@ -133,13 +145,20 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
   }
   async function failed(target,error){
     if(target!==client)return;
-    if(error.status===401){
+    if(error.code==='wrong_account'){
+      version++;stopSync();client=null;key=null;remember=false;remembered=false;phase='error';
+      const credential=session?.credential;session=null;
+      if(credential)cloudRequest(origin,'logout',{},credential).catch(()=>{});
+      try{await forgetDevice(credential);}catch{}
+      status('账号不匹配 · 已停止同步');
+    }else if(error.status===401){
+      const credential=session?.credential;
       version++;stopSync();session=null;client=null;key=null;remember=false;remembered=false;
-      try{await forgetDevice();}catch{}
+      try{await forgetDevice(credential);}catch{}
       phase='local';status('需要重新登录');
     }else if(error.code==='unlock_failed'||error.code==='archive_missing'){
       stopSync();client=null;key=null;remember=false;remembered=false;newArchive=error.code==='archive_missing'?null:false;phase=newArchive===null?'probe-error':'locked';
-      try{await forgetDevice();}catch{}
+      try{await forgetDevice(session?.credential);}catch{}
       status('云存档待解锁');
     }else phase=error.code==='network'&&!navigator.onLine?'offline':key?'error':'locked';
     detail=error.message;refresh();
@@ -150,23 +169,23 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
     const titles={local:'本机进度已保存',authorizing:'正在连接 GitHub',checking:'正在确认云存档','probe-error':'云存档等待重试',locked:'云存档等待解锁',pending:'本机已保存 · 等待同步',syncing:'正在同步',connected:'云存档已同步',offline:'离线 · 本机记录保留',error:'同步等待重试'};
     const account=session?.account;
     return `<section class="panel cloud-panel" aria-label="云存档">
-      <div class="cloud-heading"><span class="cloud-emblem" aria-hidden="true">⇄</span><div><h2>云存档</h2><p class="muted">手机与电脑，接着同一段旅程。</p></div><span class="cloud-dot ${phase==='connected'?'cloud-good':''}"></span></div>
+      <div class="cloud-heading"><span class="cloud-emblem" aria-hidden="true">⇄</span><div><h2>${hosted?'账号同步':'自建云存档'}</h2><p class="muted">${hosted?'手机与电脑，接着同一段旅程。':'可选的个人 GitHub 私有库同步。'}</p></div><span class="cloud-dot ${phase==='connected'?'cloud-good':''}"></span></div>
       <h3 class="cloud-state">${manual?esc(manual):titles[phase]||titles.local}</h3>
-      ${account?`<p class="cloud-account">${esc(account.login)} · ${esc(account.repo)}${remembered?' · 此设备已信任':''}</p>`:''}
+      ${account?`<p class="cloud-account">${esc(account.login)}${hosted?' · 独立云档案':` · ${esc(account.repo)}`}${remembered?' · 此设备已信任':''}</p>`:''}
       ${detail?`<p class="cloud-notice" role="status">${esc(detail)}</p>`:''}
       ${!account&&installUrl?`<p class="cloud-footnote"><a href="${esc(installUrl)}" target="_blank" rel="noopener noreferrer">安装 GitHub App，仅选择存档库</a></p>`:''}
       ${phase==='connected'?`<p class="muted">上次同步 ${esc(lastSynced)} · 探索完成后自动保存到云端</p>`:''}
       ${manual?'<p class="cloud-footnote">当前使用本页手动连接。断开后可以改用 GitHub 登录。</p><button class="quiet" data-cloud="manual">管理手动连接</button>':''}
-      ${!account&&!manual?`<button class="primary cloud-primary" data-cloud="login" ${busy?'disabled':''}>${busy?'正在连接…':origin?'使用 GitHub 登录':'启用 GitHub 登录'}</button><p class="cloud-footnote">${origin?'只授权私有存档库，学习内容加密后再上传。':'首次需要在电脑上启用登录服务，之后手机也能接着玩。'}</p>`:''}
+      ${!account&&!manual?`<button class="primary cloud-primary" data-cloud="login" ${busy?'disabled':''}>${busy?'正在连接…':origin?'使用 GitHub 登录':'配置个人同步'}</button><p class="cloud-footnote">${hosted?'仅验证 GitHub 身份，不需要创建仓库或授权仓库读写。':origin?'此服务仅支持管理员配置的账号与私有库。':'无需连接也能完整游玩；换设备可以先用加密备份。'}</p>`:''}
       ${account&&!key&&newArchive===null?`<button class="primary" data-cloud="probe" ${busy?'disabled':''}>${busy?'正在确认…':'重试读取云存档'}</button>`:''}
       ${account&&!key&&newArchive!==null?`<form id="cloud-unlock-form"><label>${newArchive?'设置存档口令':'存档口令'}<input name="password" type="password" required minlength="12" maxlength="200" autocomplete="off" placeholder="至少12字符，两台设备使用相同口令"></label>
         ${newArchive?'<label>再次输入口令<input name="confirmation" type="password" required minlength="12" maxlength="200" autocomplete="off"></label>':''}
-        <label class="checkline"><input type="checkbox" name="consent" required>同意将本机学习档案加密合并到这个私有仓库</label>
+        <label class="checkline"><input type="checkbox" name="consent" required>${hosted?'同意将本机学习档案加密合并到本站的独立云档案':'同意将本机学习档案加密合并到这个私有仓库'}</label>
         <label class="checkline"><input type="checkbox" name="remember">信任此设备，下次自动解锁与同步</label>
-        <p class="cloud-footnote">只在自己的设备勾选。此浏览器可自动解密；口令不会发给登录服务，也不会上传GitHub。</p>
+        <p class="cloud-footnote">只在自己的设备勾选。此浏览器可自动解密；存档口令不会发送给同步服务或 GitHub。</p>
         <button class="primary" type="submit" ${busy?'disabled':''}>${newArchive?'创建云存档':'解锁并继续'}</button></form>`:''}
       ${account?`<div class="cloud-actions">${key?`<button class="quiet" data-cloud="sync" ${busy?'disabled':''}>立即同步</button>`:''}<button class="quiet-link" data-cloud="logout">退出并忘记此设备</button></div>`:''}
-      <details class="disclosure"><summary>第一次连接与安全说明</summary><p>在GitHub授权页只选择存档仓库。首次在每台设备输入同一个存档口令；勾选信任后，浏览器保存不可直接导出的解锁密钥和本应用登录凭证，登录最长保持30天。共享设备不要勾选。清理浏览器数据后需要重新登录。</p><p>本机学习记录未加密；同源脚本和取得设备访问权的人可能调用解锁密钥。这不是硬件保险箱。忘记口令无法找回；请另存加密备份并保管口令。</p><p>自动同步在应用打开时运行，关闭或锁屏后不承诺后台上传。GitHub或网络故障时保留本机数据。</p><p><a href="${docs}" target="_blank" rel="noopener noreferrer">一次性启用登录服务</a> · <button class="quiet-link" data-cloud="service">服务设置</button></p></details>
+      <details class="disclosure"><summary>连接与保存说明</summary><p>${hosted?'GitHub 只验证你的身份；学习档案先在本机加密，再交给本站的同步服务，按账号独立保存。':'GitHub App 安装时只选择自己的存档库。'}首次在每台设备输入同一个存档口令；勾选信任后，浏览器保存不可直接导出的解锁密钥和本应用登录凭证，登录最长保持30天。共享设备不要勾选。</p><p>本机学习记录未加密；同源脚本和取得设备访问权的人可能调用解锁密钥。忘记口令无法找回，请另存加密备份。退出不会删除本机或云端档案。</p><p>自动同步在应用打开时运行，关闭或锁屏后不承诺后台上传。服务故障时保留本机数据。${hosted?'本服务不提供密码重置，数据保留与删除由站点运营者管理。':''}</p><p>${hosted?`同步服务：${esc(origin)}`:`<a href="${docs}" target="_blank" rel="noopener noreferrer">一次性启用指南</a> · <button class="quiet-link" data-cloud="service">服务设置</button>${accountOrigin?' · <button class="quiet-link" data-cloud="hosted">返回本站账号同步</button>':''}`}</p></details>
     </section>`;
   }
   document.addEventListener('click',event=>{
@@ -176,6 +195,12 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
     if(action==='service')serviceDialog();
     if(action==='probe')probeArchive();
     if(action==='manual'){const advanced=byId('advanced-sync');advanced.open=true;advanced.querySelector('summary').focus();}
+    if(action==='hosted'){
+      if(session||client||manualConnection()||phase==='authorizing'){message('请先退出当前连接，再切换同步方式。',true);return;}
+      hosted=true;origin=accountOrigin;version++;installUrl='';detail='';
+      try{localStorage.setItem('wanxiang-cloud-mode','accounts');}catch{}
+      refresh();
+    }
     if(action==='sync')synchronize();
     if(action==='logout'){
       byId('cloud-forget-dialog').showModal();
@@ -200,9 +225,10 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
   byId('cloud-service-form').addEventListener('submit',event=>{
     event.preventDefault();
     try{
-      if(session||client||remembered||phase==='authorizing')throw new Error('请先完成或退出当前登录，再更换登录服务。');
-      origin=cloudOrigin(new FormData(event.target).get('origin').trim());
-      localStorage.setItem('wanxiang-cloud-origin',origin);version++;byId('cloud-service-dialog').close();detail='登录服务已选择。';refresh();
+      if(session||client||remembered||phase==='authorizing'||manualConnection())throw new Error('请先完成或退出当前登录，再更换登录服务。');
+      const selected=cloudOrigin(new FormData(event.target).get('origin').trim());
+      if(selected===accountOrigin)throw new Error('本站账号服务不是私人仓库代理，请使用账号同步入口。');
+      localStorage.setItem('wanxiang-cloud-origin',selected);localStorage.setItem('wanxiang-cloud-mode','personal');origin=selected;hosted=false;version++;installUrl='';byId('cloud-service-dialog').close();detail='登录服务已选择。';refresh();
     }catch(error){toast(error.message,true);}
   });
   window.addEventListener('storage',event=>{
@@ -213,7 +239,7 @@ export function setupCloud({setClient,stopSync,synchronize,status,toast,render,i
   window.addEventListener('online',async()=>{
     if(pendingRevocation){const pending=pendingRevocation;try{await cloudRequest(pending.origin,'logout',{},pending.credential);if(pending===pendingRevocation)pendingRevocation=null;}catch{}}
   });
-  return {panel,init,synced,failed,hasSession:()=>Boolean(session),
+  return {panel,init,synced,failed,hasSession:()=>Boolean(session),hosted:()=>hosted,showSettings:()=>!hosted&&Boolean(session||detail||savedOrigin()),
     syncing:target=>{if(target===client){phase='syncing';refresh();}},
     dirty:()=>{if(current()){phase=navigator.onLine?'pending':'offline';status(navigator.onLine?'本机已保存 · 等待同步':'离线 · 本机记录保留');refresh();}},
     stop:()=>{version++;client=null;key=null;phase=session?'locked':'local';},

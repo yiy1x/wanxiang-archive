@@ -3,13 +3,14 @@ import { mergeVault } from './sync.js';
 const messages={
   login_required:'GitHub 登录已过期，请重新登录。',wrong_account:'请使用这个档案所属的 GitHub 账号。',
   vault_access:'还没有存档库的访问权限。请给 GitHub App 安装授权。',wrong_vault:'不是预设的私有存档库，已停止同步。',
-  scope_too_wide:'GitHub App 只能授权存档库。请改为“仅选定仓库”，只选择 wanxiang-vault。',
+  scope_too_wide:'GitHub App 只能授权存档库。请改为“仅选定仓库”，只保留你配置的存档库。',
   invalid_state:'登录请求已失效，请重新登录。',github_busy:'GitHub 暂时繁忙或限流，稍后会重试。',
   too_many:'登录尝试过多，请稍后重试。',origin:'登录服务没有允许这个网站，请检查部署配置。',
   unconfigured:'登录服务尚未配置完成。',file_size:'云存档超过950KB，请导出独立备份。',file_format:'服务只接受万象档案的加密存档。',
   invalid_archive:'云端不是有效的加密存档，未覆盖。',read_failed:'云端暂时无法读取，本机记录保留。',write_failed:'本次云端写入未成功，本机记录保留。',
   archive_missing:'此前的云存档没有找到。请确认仓库与备份，再决定是否重新建档。',
   network:'暂时连不上登录服务。网络恢复后会重试同步。',
+  identity_failed:'GitHub 暂时无法确认账号，请稍后再试。',wrong_service:'同步服务类型与当前入口不符，未连接。',
 };
 export class CloudError extends Error {
   constructor(code,status=0){super(messages[code]||'登录服务暂不可用，请稍后重试。');this.code=code;this.status=status;}
@@ -39,8 +40,9 @@ export async function cloudRequest(origin,operation,body={},credential='',{signa
   return data;
 }
 export function profile(value){
-  if(!value||!Number.isSafeInteger(value.userId)||value.userId<=0||!Number.isSafeInteger(value.repoId)||value.repoId<=0||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=0||
-    typeof value.login!=='string'||typeof value.repo!=='string'||!/^[a-zA-Z0-9-]{1,39}$/.test(value.login)||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(value.repo))throw new CloudError('invalid_response');
+  if(!value||!Number.isSafeInteger(value.userId)||value.userId<=0||!Number.isSafeInteger(value.expiresAt)||value.expiresAt<=0||typeof value.login!=='string'||!/^[a-zA-Z0-9-]{1,39}$/.test(value.login))throw new CloudError('invalid_response');
+  if(value.mode==='accounts'&&!('repoId' in value)&&!('repo' in value))return {mode:'accounts',login:value.login,userId:value.userId,expiresAt:value.expiresAt};
+  if(value.mode!==undefined||!Number.isSafeInteger(value.repoId)||value.repoId<=0||typeof value.repo!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(value.repo))throw new CloudError('invalid_response');
   return {login:value.login,userId:value.userId,repoId:value.repoId,repo:value.repo,expiresAt:value.expiresAt};
 }
 export function archiveFile(value){
@@ -73,7 +75,7 @@ export class CloudSync {
   }
   async sync(getLocal,applyMerged){
     const remote=profile(await this.request('session'));
-    if(remote.userId!==this.account.userId||remote.repoId!==this.account.repoId)throw new CloudError('wrong_account');
+    if(remote.mode!==this.account.mode||remote.userId!==this.account.userId||remote.repoId!==this.account.repoId)throw new CloudError('wrong_account');
     const result=await mergeVault({getLocal,applyMerged,secret:this.key,signal:this.controller.signal,
       read:async()=>{
         const file=archiveFile(await this.request('read'));

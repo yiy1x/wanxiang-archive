@@ -7,31 +7,46 @@ import {resolve} from 'node:path';
 import {cloudOrigin} from '../app/js/cloud-client.js';
 
 const run=promisify(execFile);
-const publicSite='https://yiy1x.github.io/wanxiang-archive/';
-const root=resolve('.local'),savePath=resolve(root,'cloud-setup.json');
-const port=Number(process.env.WANXIANG_SETUP_PORT||4329),origin=`http://127.0.0.1:${port}`;
+function argument(name,fallback){
+  const position=process.argv.indexOf(name);
+  if(position<0)return fallback;
+  const value=process.argv[position+1];
+  if(!value||value.startsWith('--'))throw new Error(`${name} 需要一个值。`);
+  return value;
+}
+const requestedSite=argument('--site','https://yiy1x.github.io/wanxiang-archive/');
+const project=argument('--repo','yiy1x/wanxiang-archive'),vault=argument('--vault',`${project.split('/')[0]}/wanxiang-vault`);
+if(![project,vault].every(value=>/^[a-zA-Z0-9-]{1,39}\/[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$/.test(value)))throw new Error('仓库必须是 owner/repo 格式。');
+const site=new URL(requestedSite);
+if(site.protocol!=='https:'||site.username||site.password||site.search||site.hash||!site.pathname.endsWith('/'))throw new Error('站点必须是末尾带 / 的 HTTPS 根页面，不带密钥或查询参数。');
+const publicSite=site.href;
+const accounts=process.argv.includes('--accounts');
+const config=accounts?'cloud/accounts.toml':'cloud/wrangler.toml';
+const root=resolve('.local'),savePath=resolve(root,accounts?'accounts-setup.json':'cloud-setup.json');
+const port=Number(process.env.WANXIANG_SETUP_PORT||(accounts?4339:4329)),origin=`http://127.0.0.1:${port}`;
 if(!Number.isSafeInteger(port)||port<1024||port>65535)throw new Error('向导端口需要在1024到65535之间。');
 const setupToken=randomBytes(32).toString('hex'),registrationState=randomBytes(32).toString('hex');
-const marker=process.argv.indexOf('--wrangler');
-const wrangler=marker>=0?resolve(process.argv[marker+1]):null;
+const tool=argument('--wrangler',null);
+const wrangler=tool?resolve(tool):null;
 const dryRun=process.argv.includes('--dry-run');
 await mkdir(root,{recursive:true,mode:0o700});
 await chmod(root,0o700);
-let saved={};if(!dryRun)try{saved=JSON.parse(await readFile(savePath,'utf8'));}catch(error){if(error.code!=='ENOENT')throw new Error('本机部署配置无法读取，请先备份 .local/cloud-setup.json 后检查文件，不会覆盖。');}
+let saved={};if(!dryRun)try{saved=JSON.parse(await readFile(savePath,'utf8'));}catch(error){if(error.code!=='ENOENT')throw new Error(`本机部署配置无法读取，请先备份 .local/${accounts?'accounts-setup':'cloud-setup'}.json 后检查文件，不会覆盖。`);}
+if(saved.clientId&&((saved.site||'https://yiy1x.github.io/wanxiang-archive/')!==publicSite||(saved.project||'yiy1x/wanxiang-archive')!==project||!accounts&&(saved.vault||'yiy1x/wanxiang-vault')!==vault))throw new Error('已保存配置属于另一个站点或仓库。请在独立项目目录中配置，不会覆盖已有服务。');
 let metadata;
 if(dryRun)metadata={id:202,owner:{id:101,login:'synthetic'},private:true};
 else{
-  const {stdout}=await run('gh',['api','repos/yiy1x/wanxiang-vault','--jq','{id:.id,owner:{id:.owner.id,login:.owner.login},private:.private}']);
+  const {stdout}=await run('gh',accounts?['api','user','--jq','{owner:{id:.id,login:.login}}']:['api',`repos/${vault}`,'--jq','{id:.id,owner:{id:.owner.id,login:.owner.login},private:.private}']);
   metadata=JSON.parse(stdout);
 }
-if(!metadata.private||!Number.isSafeInteger(metadata.id)||!Number.isSafeInteger(metadata.owner.id))throw new Error('The vault must be private.');
+if(!Number.isSafeInteger(metadata.owner.id)||typeof metadata.owner.login!=='string'||!/^[a-zA-Z0-9-]{1,39}$/.test(metadata.owner.login)||!accounts&&(!metadata.private||!Number.isSafeInteger(metadata.id)))throw new Error('GitHub账号或私有库配置不正确。');
 let registrationPending=false,busy=false,message='',authorization='',deployed=saved.deployed||'';
-const appName=`wanxiang-sync-${metadata.owner.login}-${randomBytes(3).toString('hex')}`;
-const workerName=saved.workerName||`wanxiang-cloud-${metadata.owner.id}-${randomBytes(4).toString('hex')}`;
-const manifest={name:appName,url:publicSite,description:'仅为万象档案同步加密个人存档',redirect_url:`${origin}/callback`,callback_urls:[publicSite],setup_url:publicSite+'#settings',public:false,default_permissions:{contents:'write',metadata:'read'},default_events:[],hook_attributes:{url:publicSite,active:false},request_oauth_on_install:false};
+const appName=`wanxiang-${accounts?'login':'sync'}-${metadata.owner.login.slice(0,11)}-${randomBytes(3).toString('hex')}`;
+const workerName=saved.workerName||`wanxiang-${accounts?'accounts':'cloud'}-${metadata.owner.id}-${randomBytes(4).toString('hex')}`;
+const manifest={name:appName,url:publicSite,description:accounts?'万象档案登录与按账号隔离的加密同步':'仅为万象档案同步加密个人存档',redirect_url:`${origin}/callback`,callback_urls:[publicSite],setup_url:publicSite+'#settings',public:accounts,default_permissions:accounts?{}:{contents:'write',metadata:'read'},default_events:[],hook_attributes:{url:publicSite,active:false},request_oauth_on_install:false};
 const escaped=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const credentials=()=>({WANXIANG_CLIENT_SECRET:saved.clientSecret,WANXIANG_SESSION_KEY:saved.sessionKey||randomBytes(32).toString('base64')});
-async function persist(){await writeFile(savePath,JSON.stringify(saved,null,2),{mode:0o600});await chmod(savePath,0o600);}
+async function persist(){saved={...saved,site:publicSite,project,...(accounts?{}:{vault})};await writeFile(savePath,JSON.stringify(saved,null,2),{mode:0o600});await chmod(savePath,0o600);}
 function executeWrangler(args,{input}={}){
   if(!wrangler)throw new Error('先通过 --wrangler 指定固定版本 Wrangler。');
   return new Promise((resolve,reject)=>{
@@ -42,7 +57,7 @@ function executeWrangler(args,{input}={}){
     if(input)child.stdin.end(input);
   });
 }
-function status(){return {demo:dryRun,registered:Boolean(saved.clientId),appName:saved.slug||appName,install:saved.slug?`https://github.com/apps/${saved.slug}/installations/new`:'',busy,message,authorization,deployed};}
+function status(){return {demo:dryRun,accounts,registered:Boolean(saved.clientId),appName:saved.slug||appName,install:!accounts&&saved.slug?`https://github.com/apps/${saved.slug}/installations/new`:'',busy,message,authorization,deployed};}
 async function configure(request){
   if(request.headers.origin!==origin||request.headers['content-type']!=='application/json'||!request.headers['x-setup-token']||
     Buffer.byteLength(request.headers['x-setup-token'])!==Buffer.byteLength(setupToken)||!timingSafeEqual(Buffer.from(request.headers['x-setup-token']),Buffer.from(setupToken)))throw new Error('仅允许本机向导。');
@@ -67,20 +82,20 @@ async function deploy(){
   busy=true;message='正在部署 Cloudflare SQLite 会话服务…';
   try{
     const secrets=credentials();saved.sessionKey=secrets.WANXIANG_SESSION_KEY;saved.workerName=workerName;await persist();
-    const args=['deploy','--config','cloud/wrangler.toml','--name',workerName,'--var',`WANXIANG_USER_ID:${metadata.owner.id}`,'--var',`WANXIANG_REPO_ID:${metadata.id}`,'--var',`WANXIANG_CLIENT_ID:${saved.clientId}`,'--var',`WANXIANG_APP_SLUG:${saved.slug}`];
+    const args=['deploy','--config',config,'--name',workerName,'--var',`WANXIANG_WEB_URL:${publicSite}`,'--var',`WANXIANG_CLIENT_ID:${saved.clientId}`,...(accounts?[]:['--var',`WANXIANG_USER_ID:${metadata.owner.id}`,'--var',`WANXIANG_REPO_ID:${metadata.id}`,'--var',`WANXIANG_VAULT_NAME:${vault.split('/')[1]}`,'--var',`WANXIANG_APP_SLUG:${saved.slug}`])];
     const result=await executeWrangler(args);
     const matches=[...result.stdout.matchAll(/https:\/\/[a-z0-9.-]+\.workers\.dev\b/g)];
     if(!matches.length)throw new Error('部署输出没有服务地址，请在Cloudflare控制台查看。');
     const url=cloudOrigin(matches.at(-1)[0]);
-    await executeWrangler(['secret','bulk','--config','cloud/wrangler.toml','--name',workerName],{input:JSON.stringify(secrets)});
+    await executeWrangler(['secret','bulk','--config',config,'--name',workerName],{input:JSON.stringify(secrets)});
     const health=await fetch(url+'/health',{redirect:'error',signal:AbortSignal.timeout(15000)});
     if(!health.ok||(await health.json()).service!=='wanxiang-cloud')throw new Error('服务部署后健康检查未通过。');
     const challenge=randomBytes(32).toString('base64url');
     const ready=await fetch(url+'/api/cloud/start',{method:'POST',redirect:'error',headers:{Origin:new URL(publicSite).origin,'Content-Type':'application/json'},body:JSON.stringify({challenge}),signal:AbortSignal.timeout(15000)});
     const confirmation=await ready.json();
-    if(!ready.ok||confirmation.clientId!==saved.clientId||confirmation.redirectUri!==publicSite)throw new Error('服务配置检查未通过，未关联公开网站。');
+    if(!ready.ok||confirmation.clientId!==saved.clientId||confirmation.redirectUri!==publicSite||accounts!==(confirmation.mode==='accounts'))throw new Error('服务配置检查未通过，未关联公开网站。');
     deployed=url;saved.deployed=url;await persist();
-    message='登录服务已部署并验证。最后安装GitHub App，仅选 wanxiang-vault；再关联网站即可。';
+    message=accounts?'账号服务已部署并验证。请检查隐私、备份和限额说明，再确认关联网站。':`登录服务已部署并验证。最后安装GitHub App，仅选 ${vault}；再关联网站即可。`;
   }finally{busy=false;}
 }
 async function publish(){
@@ -88,16 +103,16 @@ async function publish(){
   if(dryRun)throw new Error('只读演示模式不关联网站。');
   busy=true;
   try{
-    await run('gh',['variable','set','WANXIANG_CLOUD_ORIGIN','--repo','yiy1x/wanxiang-archive','--body',deployed]);
-    await run('gh',['workflow','run','verify.yml','--repo','yiy1x/wanxiang-archive','--ref','main']);
+    await run('gh',['variable','set',accounts?'WANXIANG_ACCOUNT_ORIGIN':'WANXIANG_CLOUD_ORIGIN','--repo',project,'--body',deployed]);
+    await run('gh',['workflow','run','verify.yml','--repo',project,'--ref','main']);
     message='已将登录服务关联网站，并触发自动测试与发布。部署完成后在游戏中点击 GitHub 登录。';
   }finally{busy=false;}
 }
-const markup=()=>`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>万象档案 · 一次性开启云存档</title><link rel="stylesheet" href="/style.css"></head><body><main><p>仅在你的电脑运行 · 不读取学习笔记</p><h1>开启 GitHub 云存档</h1><p>这里是管理员的一次性设置，不是每次玩游戏都要做的操作。</p>
-<section><h2>1. 注册自己的 GitHub App</h2><p>仅请求存档库 Contents 读写权限。注册和安装的最终确认由你本人完成。</p><form action="${dryRun?'#':`https://github.com/settings/apps/new?state=${registrationState}`}" method="POST"><input type="hidden" name="manifest" value="${escaped(JSON.stringify(manifest))}"><button type="submit" id="registration" ${dryRun?'disabled':''}>${dryRun?'演示模式 · 不注册':'打开 GitHub 注册页'}</button></form><p id="registered"></p><a id="install" target="_blank" rel="noopener noreferrer"></a><p>安装时选择 <b>Only select repositories</b>，只选 <b>wanxiang-vault</b>。</p></section>
+const markup=()=>`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>万象档案 · ${accounts?'多人账号同步':'个人仓库同步'}</title><link rel="stylesheet" href="/style.css"></head><body><main><p>仅在你的电脑运行 · 不读取学习笔记</p><h1>开启${accounts?'多人账号同步':'个人仓库同步'}</h1><p>管理员只需设置一次。未启用时，游戏仍可在本机完整使用。</p><p>目标项目：<b>${escaped(project)}</b><br>游戏地址：${escaped(publicSite)}</p>
+<section><h2>1. 注册自己的 GitHub App</h2><p>${accounts?'注册公开登录 App，不申请仓库权限，只验证玩家身份。这个步骤只由站点管理员做一次，访客不需要配置。':'仅请求存档库 Contents 读写权限。'}注册的最终确认由你本人完成。</p><form action="${dryRun?'#':`https://github.com/settings/apps/new?state=${registrationState}`}" method="POST"><input type="hidden" name="manifest" value="${escaped(JSON.stringify(manifest))}"><button type="submit" id="registration" ${dryRun?'disabled':''}>${dryRun?'演示模式 · 不注册':'打开 GitHub 注册页'}</button></form><p id="registered"></p><a id="install" target="_blank" rel="noopener noreferrer"></a>${accounts?'<p>不要增加 Contents、邮件或组织权限，登录后无需安装到仓库。</p>':`<p>安装时选择 <b>Only select repositories</b>，只选 <b>${escaped(vault)}</b>。</p>`}</section>
 <section><h2>2. 登录 Cloudflare</h2><p>需要你自己的账号。选择 Free plan，不必付费升级。Wrangler标准授权能管理账号的Workers资源，请本人核对授权页权限；本向导只创建独立的万象登录服务。</p><button data-operation="login">请求 Cloudflare 登录链接</button><p><a id="authorization" target="_blank" rel="noopener noreferrer"></a></p></section>
-<section><h2>3. 部署登录服务</h2><p>会创建独立 Worker <b>${escaped(workerName)}</b> 和 SQLite-backed Durable Object，并上传 GitHub App 的 client secret 及会话加密密钥。名称带随机后缀，避免覆盖其他项目。模型 API、学习口令、笔记不会上传。</p><button data-operation="deploy">确认部署到我的 Cloudflare 账号</button><p id="deployed"></p></section>
-<section><h2>4. 关联游戏网站</h2><p>会为指定 GitHub 项目设置公开服务地址并触发测试发布，不创建令牌，不上传个人存档。</p><button data-operation="publish">确认关联网站并发布</button></section><p id="message" role="status"></p><a href="${publicSite}" target="_blank" rel="noopener noreferrer">打开游戏</a></main><script src="/setup.js"></script></body></html>`;
+<section><h2>3. 部署${accounts?'账号同步':'登录'}服务</h2><p>会创建独立 Worker <b>${escaped(workerName)}</b> 和 SQLite-backed Durable Object，并上传 GitHub App 的 client secret 及会话加密密钥。名称带随机后缀，避免覆盖其他项目。${accounts?'以后每个账号独立保存加密档案，学习口令不交给服务。发布前须检查配额、备份、隐私和删除申请流程；原型不是高可用存档服务。':'模型 API、学习口令、笔记不会上传。'}</p><button data-operation="deploy">确认部署到我的 Cloudflare 账号</button><p id="deployed"></p></section>
+<section><h2>4. 关联游戏网站</h2><p>会为指定 GitHub 项目设置公开服务地址并触发测试发布，不创建令牌，不上传个人存档。${accounts?'发布后访客在存档页看到账号登录。尚未开启的站点继续本机游玩，不显示无效登录按钮。':''}</p><button data-operation="publish">确认关联网站并发布</button></section><p id="message" role="status"></p><a href="${publicSite}" target="_blank" rel="noopener noreferrer">打开游戏</a></main><script src="/setup.js"></script></body></html>`;
 const script=`const token=${JSON.stringify(setupToken)};async function refresh(){const state=await(await fetch('/api/status')).json();document.getElementById('registered').textContent=state.registered?'已注册：'+state.appName:'';document.getElementById('registration').disabled=state.demo||state.registered;const install=document.getElementById('install');install.href=state.install;install.textContent=state.install?'安装 GitHub App（仅选存档库）':'';const auth=document.getElementById('authorization');auth.href=state.authorization;auth.textContent=state.authorization?'打开 Cloudflare 授权页':'';document.getElementById('deployed').textContent=state.deployed?'服务：'+state.deployed:'';document.getElementById('message').textContent=state.message;for(const button of document.querySelectorAll('[data-operation]'))button.disabled=state.demo||state.busy||(button.dataset.operation==='deploy'&&!state.registered)||(button.dataset.operation==='publish'&&!state.deployed);}for(const button of document.querySelectorAll('[data-operation]'))button.addEventListener('click',async()=>{button.disabled=true;const response=await fetch('/api/'+button.dataset.operation,{method:'POST',headers:{'Content-Type':'application/json','X-Setup-Token':token},body:'{}'});if(!response.ok)document.getElementById('message').textContent=(await response.json()).error;await refresh();});refresh();setInterval(refresh,2000);`;
 const style='body{margin:0;background:#eef3f5;color:#24465a;font:15px/1.8 system-ui}main{max-width:740px;margin:45px auto;padding:0 24px}h1{font-size:31px}h2{font-size:20px}section{margin:20px 0;padding:25px;border:1px solid #c2d5de;border-radius:12px;background:white}button{border:0;border-radius:7px;color:white;background:#205971;padding:11px 17px;font:inherit;cursor:pointer}button:disabled{opacity:.45}a{color:#165c7c}#message{white-space:pre-wrap}';
 createServer(async(request,response)=>{
@@ -131,4 +146,4 @@ createServer(async(request,response)=>{
     if(url.pathname==='/style.css')return reply(200,style,'text/css; charset=utf-8');
     reply(404,{error:'未找到页面。'});
   }catch(error){message=error.message;reply(400,{error:error.message});}
-}).listen(port,'127.0.0.1',()=>console.log(`本机一次性向导 ${origin} · 私密配置只保存在 .local/cloud-setup.json`));
+}).listen(port,'127.0.0.1',()=>console.log(`本机一次性向导 ${origin} · 私密配置只保存在 .local/${accounts?'accounts-setup':'cloud-setup'}.json`));

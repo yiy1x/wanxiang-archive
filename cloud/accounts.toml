@@ -1,0 +1,17 @@
+name = "wanxiang-accounts"
+main = "worker.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+WANXIANG_MODE = "accounts"
+WANXIANG_WEB_URL = "https://yiy1x.github.io/wanxiang-archive/"
+
+[[durable_objects.bindings]]
+name = "ARCHIVE_SESSIONS"
+class_name = "ArchiveSessions"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ArchiveSessions"]

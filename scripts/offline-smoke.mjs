@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
+import {savedState} from '../tests/helpers/browser-archive.mjs';
 
 const playwright=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const engine=process.env.BROWSER_ENGINE||'chromium';
@@ -33,11 +34,11 @@ try{
   await page.locator('[data-action=new]').first().click();
   await page.locator('#director-idea').fill('合成离线前探索');await page.locator('#director-rule').click();await page.locator('#director-accept').click();
   await page.locator('#director-dialog').waitFor({state:'hidden'});
-  const before=await page.evaluate(()=>localStorage.getItem('wanxiang-state-v1'));
+  const before=await savedState(page);assert.equal(before.events.length,1);
   server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
   const stoppedAt=requests;
   await page.reload();await page.locator('#main[data-view]').waitFor();
-  assert.equal(await page.evaluate(()=>localStorage.getItem('wanxiang-state-v1')),before);
+  assert.deepEqual(await savedState(page),before);
   await page.locator('[data-action=new]').first().click();
   await page.locator('#director-idea').fill('真实断服后的合成探索');await page.locator('#director-rule').click();await page.locator('#director-accept').click();
   await page.locator('#director-dialog').waitFor({state:'hidden'});
@@ -47,7 +48,7 @@ try{
   assert.equal(await page.locator('.xp-line').textContent(),'12 / 24 XP');
   await page.reload();await page.locator('#main[data-view]').waitFor();
   assert.equal(await page.locator('.xp-line').textContent(),'12 / 24 XP');
-  assert.equal(requests,stoppedAt);assert.deepEqual(errors,[]);
+  assert.equal(requests,stoppedAt);assert.deepEqual(errors,[]);assert.equal((await savedState(page)).events.length,3);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth),false);
   await mkdir('test-results',{recursive:true});
   await writeFile(`test-results/offline-${engine}.json`,JSON.stringify({engine,at:new Date().toISOString(),passed:true,serverStopped:true,reloadsAfterStop:2,localEvents:3,xp:12,pageErrors:0},null,2));

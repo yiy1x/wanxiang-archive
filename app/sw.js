@@ -18,6 +18,7 @@ const APP_SHELL = [
   './js/crypto.js',
   './js/sync.js',
   './js/storage.js',
+  './js/archive-ui.js',
   './js/app.js',
   './js/presentation.js',
   './js/director.js',
@@ -33,7 +34,14 @@ const APP_SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()),
+    caches.open(CACHE_NAME).then(cache=>Promise.all(APP_SHELL.map(async path=>{
+      const address=new URL(path,self.registration.scope);
+      const key=address.href;
+      address.searchParams.set('build',BUILD_TAG);
+      const response=await fetch(address.href,{cache:'reload',credentials:'omit',redirect:'error'});
+      if(!response.ok)throw new Error('Incomplete application shell');
+      await cache.put(key,response);
+    }))).then(()=>self.skipWaiting()),
   );
 });
 
@@ -50,8 +58,11 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) {
     return;
   }
+  const root=new URL(self.registration.scope);
+  const shellNavigation=event.request.mode==='navigate'&&[root.pathname,root.pathname+'index.html'].includes(url.pathname);
+  const key=shellNavigation?new URL(url.pathname,url.origin).href:event.request;
   event.respondWith(
-    caches.open(CACHE_NAME).then(cache => cache.match(event.request)).then((cached) => {
+    caches.open(CACHE_NAME).then(cache => cache.match(key)).then((cached) => {
       return cached || fetch(event.request).catch(() => new Response('离线缓存中没有这个页面，请联网后重试。', {status: 503}));
     }),
   );

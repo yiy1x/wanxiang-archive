@@ -1,4 +1,4 @@
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 export const RULES_VERSION = 1;
 export const TASKS = {
   glimpse: { name: '见闻', xp: 12, hint: '弄清它是什么、有什么用，以及一处限制。', size: '小问题' },

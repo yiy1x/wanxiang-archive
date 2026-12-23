@@ -13,7 +13,9 @@ export async function mergeVault({read,write,secret,getLocal,applyMerged,signal}
       sha=file.sha;
     }
     signal.throwIfAborted();
-    const combined=merge(remote,getLocal());
+    const local=await getLocal();
+    signal.throwIfAborted();
+    const combined=merge(remote,local);
     applyMerged(combined);
     if(sha&&combined.events.length===remote.events.length)return {pushed:false,count:combined.events.length};
     const payload=encoder.encode(JSON.stringify(await encrypt(combined,secret)));

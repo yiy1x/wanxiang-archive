@@ -3,6 +3,7 @@ import {mkdir} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {cloudFixture} from '../tests/helpers/cloud-fixture.mjs';
 import {materialize} from '../app/js/engine.js';
+import {savedState} from '../tests/helpers/browser-archive.mjs';
 import {handleCloud} from './cloud-server.mjs';
 
 const playwright=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
@@ -69,7 +70,6 @@ async function unlock(page,{secret=password,remember=true}={}){
   await page.locator('#cloud-unlock-form [name=remember]').setChecked(remember);
   await click(page,'#cloud-unlock-form [type=submit]');
 }
-async function savedState(page){return page.evaluate(()=>JSON.parse(localStorage.getItem('wanxiang-state-v1')||'{"schema":1,"events":[]}'));}
 async function trusted(page){return page.evaluate(async()=>{
   const {loadDevice}=await import('./js/trusted-device.js');const record=await loadDevice();
   return record?{login:record.account.login,extractable:record.key.extractable,keyType:record.key.algorithm.name}:null;

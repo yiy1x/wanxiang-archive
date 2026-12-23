@@ -22,6 +22,7 @@ jobs:
       - run: npm run build
         env:
           WANXIANG_CLOUD_ORIGIN: ${{ vars.WANXIANG_CLOUD_ORIGIN }}
+          WANXIANG_ACCOUNT_ORIGIN: ${{ vars.WANXIANG_ACCOUNT_ORIGIN }}
       - name: Install isolated browser test tools
         run: |
           npm install --no-save --package-lock=false playwright@1.62.1 wrangler@4.169.1
@@ -32,6 +33,8 @@ jobs:
         run: |
           npx wrangler deploy --dry-run --config cloud/wrangler.toml --outdir "$PWD/.local/worker-build"
           node scripts/worker-smoke.mjs
+          npx wrangler deploy --dry-run --config cloud/accounts.toml --outdir "$PWD/.local/accounts-build"
+          WORKER_BUNDLE="$PWD/.local/accounts-build/worker.js" node scripts/worker-smoke.mjs --accounts
       - name: Verify desktop, phone, offline and AI task flows
         timeout-minutes: 5
         run: |
@@ -44,6 +47,9 @@ jobs:
           npm run test:director
           npm run test:game
           npm run test:board
+          npm run test:archive
+          npm run test:migration -- --dist
+          npm run test:accounts -- --dist
           npm run test:cloud
           npm run test:cloud-soak
           npm run test:cloud-retry

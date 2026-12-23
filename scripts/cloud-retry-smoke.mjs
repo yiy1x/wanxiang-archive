@@ -4,6 +4,7 @@ import {cloudFixture} from '../tests/helpers/cloud-fixture.mjs';
 import {handleCloud} from './cloud-server.mjs';
 import {emptyState,materialize} from '../app/js/engine.js';
 import {encrypt,decrypt,toBase64,fromBase64} from '../app/js/crypto.js';
+import {savedState} from '../tests/helpers/browser-archive.mjs';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const origin=process.env.APP_URL||'http://127.0.0.1:4173';
@@ -27,7 +28,7 @@ try{
   fixture.state.cloud=toBase64(new TextEncoder().encode(JSON.stringify(await encrypt(emptyState(),password))));fixture.state.sha='0'.repeat(40);
   const context=await browser.newContext({viewport:{width:390,height:844}});
   const page=await context.newPage();page.setDefaultTimeout(8000);page.on('pageerror',error=>errors.push(error.message));
-  await page.goto(origin+'/#settings');await page.locator('.cloud-panel').waitFor();
+  await page.goto(origin+'/#settings');await page.locator('.archive-panel').waitFor();
   const login=await fixture.login();
   await page.evaluate(async({backend,login,password})=>{
     const {rememberDevice}=await import('./js/trusted-device.js');
@@ -57,7 +58,7 @@ try{
   assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute('name')),'note');
   await page.locator('#complete-form [name=source]').fill('合成资料');await page.locator('#complete-submit').click();
   await page.locator('#settlement-dialog').waitFor();await page.locator('#settlement-dialog [data-close]').click();await synced(page);
-  const local=await page.evaluate(()=>JSON.parse(localStorage.getItem('wanxiang-state-v1')));
+  const local=await savedState(page);
   const remote=await decrypt(JSON.parse(new TextDecoder().decode(fromBase64(fixture.state.cloud))),password);
   assert.deepEqual(remote,local);assert.equal(materialize(local).xp,12);assert.deepEqual(errors,[]);
   console.log(`RETRY PASS: actual socket disconnect while navigator.onLine=true; automatic ${seconds}s retry; open input and focus preserved; exact encrypted events and 12XP.`);

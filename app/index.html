@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#1D4E6E">
-  <meta name="description" content="万象档案，把每一次真实探索变成角色的成长。单人文字学习 RPG，可安装，可离线，可加密同步。">
+  <meta name="description" content="万象档案 · 打开就能玩的文字学习 RPG。说出想学什么，领取委托、记录收获、点亮成就。进度保存在本机，支持离线和加密备份。">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'self'; form-action 'none'; frame-src 'none'; worker-src 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,14 +26,14 @@
       <a href="#character" data-page="character"><span aria-hidden="true">⌘</span>职业</a>
       <a href="#knowledge" data-page="knowledge"><span aria-hidden="true">▤</span>知识图鉴</a>
       <a href="#achievements" data-page="achievements"><span aria-hidden="true">◇</span>成就录</a>
-      <a href="#settings" data-page="settings"><span aria-hidden="true">⇄</span>同步与设置</a>
+      <a href="#settings" data-page="settings"><span aria-hidden="true">⚙︎</span>存档与设置</a>
     </nav>
     <div class="side-note" aria-hidden="true"><span class="small-orbit">✧</span></div>
-    <footer class="side-footer"><span id="local-state">本机存档</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.5.0</small></footer>
+    <footer class="side-footer"><span id="local-state">正在读取档案</span><button id="install" hidden>安装到设备</button><small>第一卷 · v1.6.0</small></footer>
   </aside>
   <div class="workspace">
-    <header class="topbar"><span id="page-caption">探索台</span><div class="status-controls"><span id="connection-status" role="status">离线优先</span><button class="quiet compact" id="sync-now">同步</button><button class="primary compact" data-action="new">＋ 新探索</button></div></header>
-    <main id="main" tabindex="-1"></main>
+    <header class="topbar"><span id="page-caption">探索台</span><div class="status-controls"><span id="connection-status" role="status">读取档案中</span><button class="quiet compact" id="sync-now" hidden>同步</button><button class="primary compact" data-action="new" disabled>＋ 新探索</button></div></header>
+    <main id="main" tabindex="-1" aria-busy="true"><p class="muted">正在打开万象档案…</p></main>
     <footer class="page-footer">万象档案 · 第一卷</footer>
   </div>
   <dialog id="director-dialog" aria-labelledby="director-title">
@@ -114,6 +114,18 @@
     <details class="disclosure"><summary>用当前聊天中的 AI 鉴定</summary><p class="muted">复制请求给聊天助手，再粘贴完整 JSON。请求包含本次笔记与来源。</p><button class="quiet compact" id="review-copy" type="button">复制评审请求</button><label>AI 返回的评审<textarea id="review-import" rows="3" maxlength="24000" placeholder='{"summary":"…","suggestions":[]}'></textarea></label><button class="quiet compact" id="review-import-button" type="button">预览识别结果</button></details>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="archive-dialog" aria-labelledby="archive-dialog-title">
+    <form id="archive-form">
+      <div class="dialog-head"><h2 id="archive-dialog-title">备份档案</h2><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
+      <p class="muted" id="archive-hint"></p>
+      <label id="archive-file-field">加密备份文件<input id="import-file" type="file" accept=".json,application/json"></label>
+      <label id="archive-password-field">备份口令<input id="backup-password" type="password" required minlength="12" autocomplete="off" placeholder="至少 12 个字符"></label>
+      <label id="archive-repeat-field">再输入一次口令<input id="backup-repeat" type="password" minlength="12" autocomplete="off"></label>
+      <p id="archive-preview" role="status" hidden></p>
+      <p id="archive-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="quiet" data-close>取消</button><button id="archive-submit" type="submit" class="primary">继续</button></div>
+    </form>
+  </dialog>
   <dialog id="cloud-service-dialog" aria-labelledby="cloud-service-title">
     <form id="cloud-service-form"><div class="dialog-head"><h2 id="cloud-service-title">启用 GitHub 登录</h2><button type="button" class="icon-button" data-close aria-label="关闭">×</button></div>
       <p class="muted">网站需要一次性部署登录服务，之后就能直接用 GitHub 登录，不用再填写令牌。模型服务与登录服务不是同一个地址。</p>

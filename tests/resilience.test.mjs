@@ -59,18 +59,13 @@ test('断开前未发送的云上传不再执行，内存凭证清空',async()=>
   await ready;client.close();release();await assert.rejects(request);
   assert.equal(writes,0);assert.equal(client.token,'');assert.equal(client.password,'');
 });
-test('配额失败保留原存档和恢复快照，同样内容不重复写',context=>{
-  const original=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
-  const values=new Map();let writes=0,fail='';
-  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
-    getItem:key=>values.get(key)||null,
-    setItem:(key,value)=>{writes++;if(key===fail)throw new DOMException('quota','QuotaExceededError');values.set(key,value);},
-  }});
-  context.after(()=>{if(original)Object.defineProperty(globalThis,'localStorage',original);else delete globalThis.localStorage;});
-  const first=append(emptyState(),'task.put',taskData('first'),'fixture');storage.save(first);
-  const before=writes;storage.save(first);assert.equal(writes,before);
-  const next=append(first,'task.put',taskData('next'),'fixture');
-  fail='wanxiang-state-v1';assert.throws(()=>storage.save(next),/空间不足/);
-  assert.deepEqual(storage.load(),first);assert.deepEqual(JSON.parse(storage.lastBackup()),first);
-  fail='';storage.save(next);assert.deepEqual(storage.load(),next);
+test('旧版事件迁移可重入，晚到的旧页修改合并而非覆盖',()=>{
+  const first=append(emptyState(),'task.put',taskData('first'),'fixture');
+  const raw=JSON.stringify(first),current=storage.migrateArchive(emptyState(),raw,null);
+  assert.deepEqual(current,first);
+  const next=append(current,'task.put',taskData('next'),'fixture');
+  assert.equal(storage.migrateArchive(next,raw,raw),next);
+  const oldTab=append(first,'slot.put',slotData('first'),'legacy');
+  assert.deepEqual(storage.migrateArchive(next,JSON.stringify(oldTab),raw),merge(next,oldTab));
+  assert.deepEqual(storage.migrateArchive(next,null,raw),next);
 });

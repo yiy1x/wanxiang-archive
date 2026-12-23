@@ -1,6 +1,6 @@
 {
   "name": "wanxiang-archive",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,9 @@
     "test:director": "node scripts/director-smoke.mjs",
     "test:game": "node scripts/game-smoke.mjs",
     "test:board": "node scripts/board-smoke.mjs",
+    "test:archive": "node scripts/archive-smoke.mjs",
+    "test:migration": "node scripts/migration-smoke.mjs",
+    "test:accounts": "node scripts/accounts-smoke.mjs",
     "test:cloud": "node scripts/cloud-smoke.mjs",
     "test:cloud-soak": "node scripts/cloud-soak.mjs",
     "test:cloud-retry": "node scripts/cloud-retry-smoke.mjs",

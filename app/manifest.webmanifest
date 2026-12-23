@@ -1,7 +1,7 @@
 {
   "name": "万象档案 · 学习成长RPG",
   "short_name": "万象档案",
-  "description": "以真实前沿调研、临时好奇探索与全成就收藏驱动的个人文字 RPG，支持手机与电脑跨端同步。",
+  "description": "把好奇变成委托，在学习中晋升、收集成就。免注册，本机存档，离线也能玩。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

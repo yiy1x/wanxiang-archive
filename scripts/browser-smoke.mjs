@@ -55,7 +55,8 @@ await first.getByRole('button',{name:'记录成果',exact:true}).click();
 await first.locator('#proof-dialog').waitFor({state:'hidden'});
 assert.equal(await first.locator('.achievement.earned').count(),2);
 const connect=async(page,password='synthetic-strong-password')=>{
-  await page.getByRole('link',{name:'同步与设置',exact:true}).click();
+  await page.getByRole('link',{name:'存档与设置',exact:true}).click();
+  if(!(await page.locator('#cloud-settings').evaluate(element=>element.open)))await page.locator('#cloud-settings>summary').click();
   if(!(await page.locator('#advanced-sync').evaluate(element=>element.open)))await page.locator('#advanced-sync>summary').click();
   await page.getByLabel('GitHub 用户名',{exact:true}).fill('synthetic-user');
   await page.getByLabel('私有同步仓库',{exact:true}).fill('synthetic-vault');
@@ -98,12 +99,12 @@ assert.equal(await first.locator('.xp-line').innerText(),'12 / 24 XP');
 await first.getByRole('link',{name:'成就录',exact:true}).click();
 await first.locator('.achievement').first().waitFor();
 assert.equal(await first.locator('.achievement.earned').count(),1);
-await second.getByRole('link',{name:'同步与设置',exact:true}).click();
+await second.getByRole('link',{name:'存档与设置',exact:true}).click();
 if(!(await second.locator('#advanced-sync').evaluate(element=>element.open)))await second.locator('#advanced-sync>summary').click();
 await second.getByRole('button',{name:'断开本页连接',exact:true}).click();
-for(const name of ['探索台','职业','知识图鉴','成就录','同步与设置']){
+for(const name of ['探索台','职业','知识图鉴','成就录','存档与设置']){
   await second.getByRole('link',{name,exact:true}).click();
-  const captions={'探索台':'探索台','职业':'职业','知识图鉴':'知识图鉴','成就录':'成就录','同步与设置':'同步与设置'};
+  const captions={'探索台':'探索台','职业':'职业','知识图鉴':'知识图鉴','成就录':'成就录','存档与设置':'存档与设置'};
   await second.waitForFunction(caption=>document.title===`${caption} · 万象档案`,captions[name]);
   const overflow=await second.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth);
   assert.equal(overflow,false,`${name} must not overflow on mobile`);

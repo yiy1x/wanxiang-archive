@@ -7,6 +7,7 @@ import {sessionStore} from '../cloud/store.mjs';
 import {cloudFixture} from '../tests/helpers/cloud-fixture.mjs';
 import {handleCloud} from './cloud-server.mjs';
 import {emptyState,materialize} from '../app/js/engine.js';
+import {savedState,waitForEvents} from '../tests/helpers/browser-archive.mjs';
 import {decrypt,encrypt,toBase64,fromBase64} from '../app/js/crypto.js';
 
 const origin=process.env.APP_URL||'http://127.0.0.1:4173';
@@ -39,7 +40,6 @@ assert.equal(preflight.status,204);assert.equal(preflight.headers.get('access-co
 const started=Date.now();
 const log=(...values)=>console.log(new Date().toISOString(),...values);
 const waitSynced=page=>page.locator('#connection-status').filter({hasText:'已同步'}).waitFor();
-const savedState=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('wanxiang-state-v1')));
 async function makeDevice(width){
   const context=await browser.newContext({viewport:{width,height:844}});
   const page=await context.newPage();page.setDefaultTimeout(14000);
@@ -49,7 +49,7 @@ async function makeDevice(width){
     if(![backend,origin].includes(url.origin))errors.push('Unexpected origin: '+url.origin);
     if(url.origin===backend&&(request.postData()?.includes(password)||request.postData()?.includes('双设备合成笔记')))errors.push('Unexpected plaintext');
   });
-  await page.goto(origin+'/#settings');await page.locator('.cloud-panel').waitFor();
+  await page.goto(origin+'/#settings');await page.locator('.archive-panel').waitFor();
   const login=await fixture.login();assert.ok(login.credential);
   await page.evaluate(async({backend,login,password})=>{
     const {rememberDevice}=await import('./js/trusted-device.js');
@@ -101,7 +101,7 @@ try{
     for(let check=0;check<120&&fixture.state.writes<before+2;check++)await delay(100);
     assert.ok(fixture.state.writes>=before+2,`round ${cycle}: scheduled foreground upload did not finish`);
     await Promise.all(devices.map(async({page})=>{await page.locator('#sync-now').click();await waitSynced(page);}));
-    for(const {page} of devices)await page.waitForFunction(count=>JSON.parse(localStorage.getItem('wanxiang-state-v1')).events.length===count,cycle*4,{timeout:10000});
+    for(const {page} of devices)await waitForEvents(page,cycle*4);
     const [left,right,remote]=await Promise.all([savedState(phone.page),savedState(desktop.page),remoteState()]);
     assert.deepEqual(left,right);assert.deepEqual(left,remote);
     const result=materialize(left);assert.equal(result.xp,cycle*24);assert.equal(result.done.size,cycle*2);
@@ -114,7 +114,10 @@ try{
   await writeFile(`test-results/cloud-soak-${engine}.json`,JSON.stringify({...summary,completed:new Date().toISOString(),elapsedSeconds:Math.round((Date.now()-started)/1000),passed:true},null,2));
   log('CLOUD SOAK PASS',cycle,'rounds',Math.round((Date.now()-started)/1000),'seconds',conflicts,'conflicts',offlineRounds,'offline',fixture.state.writes,'writes',fixture.state.refreshes,'token refreshes');
 }catch(error){
-  const pages=await Promise.all(devices.map(({page})=>page.evaluate(()=>({online:navigator.onLine,status:document.getElementById('connection-status')?.textContent,panel:document.querySelector('.cloud-panel')?.textContent,events:JSON.parse(localStorage.getItem('wanxiang-state-v1')||'{"events":[]}').events.length})).catch(failure=>({error:failure.message}))));
+  const pages=await Promise.all(devices.map(async({page})=>{
+    const events=await savedState(page).then(state=>state.events.length).catch(()=>null);
+    return page.evaluate(events=>({online:navigator.onLine,status:document.getElementById('connection-status')?.textContent,panel:document.querySelector('.cloud-panel')?.textContent,events}),events).catch(failure=>({error:failure.message}));
+  }));
   await writeFile(`test-results/cloud-soak-${engine}.json`,JSON.stringify({...summary,failed:new Date().toISOString(),elapsedSeconds:Math.round((Date.now()-started)/1000),passed:false,error:error.message,pages},null,2));
   throw error;
 }finally{await browser.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));db.close();}

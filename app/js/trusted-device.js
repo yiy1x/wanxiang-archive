@@ -44,4 +44,23 @@ export async function loadDevice(){
     return {origin:entry.origin,account:entry.account,key:entry.unlock,credential};
   }catch{await forgetDevice();throw new Error('此设备的登录信息已失效，请重新登录。');}
 }
-export async function forgetDevice(){await lock(()=>access('readwrite',store=>store.delete(recordId())));}
+export async function forgetDevice(expectedCredential){
+  await lock(async()=>{
+    const scope=recordId();
+    if(!expectedCredential){await access('readwrite',store=>store.delete(scope));return;}
+    const saved=await access('readonly',store=>store.get(scope));
+    if(!saved)return;
+    let credential;
+    try{credential=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:saved.iv,additionalData:binding(scope)},saved.key,saved.credential));}
+    catch{return;}
+    if(credential!==expectedCredential)return;
+    await access('readwrite',store=>{
+      const request=store.get(scope);
+      request.addEventListener('success',()=>{
+        const current=request.result;
+        if(current?.iv?.length===saved.iv.length&&current.iv.every((value,index)=>value===saved.iv[index]))store.delete(scope);
+      });
+      return request;
+    });
+  });
+}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { materialize, merge } from '../app/js/engine.js';
+import { savedState, waitForEvents } from '../tests/helpers/browser-archive.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
@@ -38,9 +39,9 @@ try {
       },`soak-${cycle}-${index}`);
     }));
     const ready=Date.now();
-    await Promise.all(tabs.map(tab=>tab.waitForFunction(expected=>JSON.parse(localStorage.getItem('wanxiang-state-v1')).events.length===expected,cycle*4,{timeout:3000})));
+    await Promise.all(tabs.map(tab=>waitForEvents(tab,cycle*4,3000)));
     const elapsed=Date.now()-ready;
-    const snapshots = await Promise.all(tabs.map(tab=>tab.evaluate(()=>JSON.parse(localStorage.getItem('wanxiang-state-v1')))));
+    const snapshots = await Promise.all(tabs.map(savedState));
     assert.ok(JSON.stringify(snapshots[0])===JSON.stringify(snapshots[1]),`round ${cycle}: snapshots differ`);
     const view = materialize(merge(...snapshots));
     assert.equal(view.xp,cycle*24);

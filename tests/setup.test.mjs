@@ -15,6 +15,7 @@ import {appendFileSync} from 'node:fs';
 const args=process.argv.slice(2);
 appendFileSync('calls.jsonl',JSON.stringify({tool:'gh',args})+'\\n');
 if(args[0]==='api'&&args[1]==='repos/yiy1x/wanxiang-vault')console.log(JSON.stringify({id:202,owner:{id:101,login:'fixture'},private:true}));
+else if(args[0]==='api'&&args[1]==='user')console.log(JSON.stringify({owner:{id:101,login:'fixture'}}));
 else if(args[0]!=='variable'&&args[0]!=='workflow')process.exit(9);
 `;
 const mockWrangler=`import {appendFileSync,existsSync} from 'node:fs';
@@ -44,7 +45,8 @@ globalThis.fetch=async(url,options={})=>{
 };
 `;
 
-test('一次性启用向导全链路：隔离账号、CSRF、权限、失败重试、secret stdin 与演示禁用',{timeout:30000},async()=>{
+for(const mode of ['personal','accounts'])test(`一次性${mode}启用向导全链路：隔离账号、CSRF、权限、失败重试、secret stdin 与演示禁用`,{timeout:30000},async()=>{
+  const accounts=mode==='accounts';
   const directory=await mkdtemp(join(tmpdir(),'wanxiang-setup-test-'));
   let child,output='';
   const listener=createServer();
@@ -53,7 +55,7 @@ test('一次性启用向导全链路：隔离账号、CSRF、权限、失败重�
   await new Promise(resolve=>listener.close(resolve));
   const origin=`http://127.0.0.1:${port}`;
   async function start(demo=false){
-    child=execFile(process.execPath,['--import',join(directory,'fetch.mjs'),setupScript,'--wrangler',join(directory,'wrangler.mjs'),...(demo?['--dry-run']:[])],{
+    child=execFile(process.execPath,['--import',join(directory,'fetch.mjs'),setupScript,'--wrangler',join(directory,'wrangler.mjs'),...(accounts?['--accounts']:[]),...(demo?['--dry-run']:[])],{
       cwd:directory,env:{...process.env,WANXIANG_SETUP_PORT:String(port),PATH:`${directory}:${process.env.PATH}`},
     });
     await new Promise((resolve,reject)=>{
@@ -72,12 +74,14 @@ test('一次性启用向导全链路：隔离账号、CSRF、权限、失败重�
     await writeFile(join(directory,'gh'),mockGh,{mode:0o700});
     await writeFile(join(directory,'package.json'),' {"type":"module"}');
     await writeFile(join(directory,'wrangler.mjs'),mockWrangler);
-    await writeFile(join(directory,'fetch.mjs'),mockFetch);
+    await writeFile(join(directory,'fetch.mjs'),accounts?mockFetch.replace('wanxiang-cloud-101','wanxiang-accounts-101').replace("clientId:'Iv1_synthetic_fixture',redirectUri", "mode:'accounts',clientId:'Iv1_synthetic_fixture',redirectUri"):mockFetch);
     await start();
     const home=await fetch(origin),html=await home.text();
     assert.equal(home.status,200);assert.equal(home.headers.get('cache-control'),'no-store');
     assert.ok(home.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
     const registration=html.match(/apps\/new\?state=([a-f0-9]{64})/)[1];
+    const manifest=JSON.parse(html.match(/name="manifest" value="([^"]+)"/)[1].replaceAll('&quot;','"').replaceAll('&#39;',"'").replaceAll('&amp;','&'));
+    assert.equal(manifest.public,accounts);assert.deepEqual(manifest.default_permissions,accounts?{}:{contents:'write',metadata:'read'});
     const token=(await(await fetch(origin+'/setup.js')).text()).match(/const token="([a-f0-9]{64})"/)[1];
     const status=async()=>await(await fetch(origin+'/api/status')).json();
     const post=(operation,headers={})=>fetch(origin+'/api/'+operation,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','X-Setup-Token':token,...headers},body:'{}'});
@@ -95,7 +99,7 @@ test('一次性启用向导全链路：隔离账号、CSRF、权限、失败重�
     assert.equal((await callback('valid')).status,303);
     assert.equal((await callback('valid')).status,400);
     assert.equal((await status()).registered,true);
-    const secretPath=join(directory,'.local/cloud-setup.json');
+    const secretPath=join(directory,`.local/${accounts?'accounts-setup':'cloud-setup'}.json`);
     const saved=JSON.parse(await readFile(secretPath,'utf8'));
     assert.equal(saved.clientId,'Iv1_synthetic_fixture');assert.equal(saved.pem,undefined);assert.equal(saved.webhook_secret,undefined);
     assert.equal((await stat(secretPath)).mode&0o777,0o600);
@@ -121,8 +125,13 @@ test('一次性启用向导全链路：隔离账号、CSRF、权限、失败重�
     const secret=calls.find(call=>call.tool==='secret-input');
     assert.deepEqual(secret.keys.sort(),['WANXIANG_CLIENT_SECRET','WANXIANG_SESSION_KEY']);assert.equal(secret.keyLength,32);
     const deployment=calls.find(call=>call.tool==='wrangler'&&call.args[0]==='deploy');
-    assert.ok(deployment.args.includes('WANXIANG_USER_ID:101'));assert.ok(deployment.args.includes('WANXIANG_REPO_ID:202'));
+    if(accounts){
+      assert.equal(deployment.args.some(arg=>arg.startsWith('WANXIANG_USER_ID:')||arg.startsWith('WANXIANG_REPO_ID:')),false);
+      assert.ok(deployment.args.includes('cloud/accounts.toml'));
+      assert.equal(calls.some(call=>call.tool==='gh'&&call.args[1]==='repos/yiy1x/wanxiang-vault'),false);
+    }else{assert.ok(deployment.args.includes('WANXIANG_USER_ID:101'));assert.ok(deployment.args.includes('WANXIANG_REPO_ID:202'));}
     assert.ok(calls.some(call=>call.tool==='gh'&&call.args[0]==='variable'&&call.args.includes(second.deployed)));
+    assert.ok(calls.some(call=>call.tool==='gh'&&call.args[0]==='variable'&&call.args.includes(accounts?'WANXIANG_ACCOUNT_ORIGIN':'WANXIANG_CLOUD_ORIGIN')));
     assert.ok(calls.some(call=>call.tool==='gh'&&call.args[0]==='workflow'&&call.args.includes('verify.yml')));
     assert.equal(calls.filter(call=>call.tool==='gh'||call.tool==='wrangler').some(call=>JSON.stringify(call.args).includes(saved.clientSecret)),false);
     assert.equal(output.includes(saved.clientSecret),false);

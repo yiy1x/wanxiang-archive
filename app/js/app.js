@@ -1,7 +1,7 @@
 import { ACHIEVEMENTS, CAREERS, GROUPS, RANKS, STAGES, TASKS, TEMPLATES, VERSION, challengeFor } from './catalog.js';
-import { append, emptyState, materialize, merge, reviewAvailability, validate, challengeNote } from './engine.js';
+import { append, emptyState, materialize, merge, reviewAvailability, challengeNote } from './engine.js';
 import * as storage from './storage.js';
-import { decrypt, encrypt } from './crypto.js';
+import { archivePanel,setupArchive } from './archive-ui.js';
 import { GitHubSync } from './sync.js';
 import { journey, achievementPresentation, recommendation, completionGuidance } from './presentation.js';
 import { setupDirector } from './director-ui.js';
@@ -14,24 +14,37 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&
 const byId=id=>document.getElementById(id);
 const date=value=>new Date(value).toLocaleDateString('zh-CN',{month:'short',day:'numeric'});
 let state=emptyState(),device='',fatal='',page='explore',search='',group='all',syncClient=null,syncing=false,syncQueued=false,syncTimer=null,connection='未连接云端',installPrompt=null,completionContext=null,proofContext=null,confirmAction=null,toastTimer=null;
-try{state=storage.load();device=storage.deviceId();}catch(error){fatal=error.message;}
+try{state=await storage.load();device=storage.deviceId();}catch(error){fatal=error;}
 const view=()=>materialize(state);
 function toast(message,error=false){
   const box=byId('toast'),target=document.querySelector('dialog[open]:focus-within')||document.querySelector('dialog[open]')||document.body;
   target.append(box);box.textContent=message;box.className=`visible${error?' error':''}`;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>box.className='',4500);
 }
-function status(message){connection=message;byId('connection-status').textContent=message;byId('connection-status').title=message;}
-function describeError(error){toast(error?.message||'操作未完成，请重试。',true);}
+function status(message){
+  connection=fatal?'存档未打开':message;
+  byId('connection-status').textContent=connection;byId('connection-status').title=connection;
+  byId('sync-now').hidden=!syncClient||Boolean(fatal);
+}
+function describeError(error){
+  if(error instanceof storage.StorageError&&['changed','corrupt','newer'].includes(error.code)){
+    fatal=error;syncClient?.close();syncClient=null;clearTimeout(syncTimer);status('存档未打开');render();
+  }
+  toast(error?.message||'操作未完成，请重试。',true);
+}
 async function commit(type,data){
-  if(fatal)throw new Error(fatal);
+  if(fatal)throw fatal;
   const creatingTask=type==='task.put'&&!data.archived&&!state.events.some(event=>event.type==='task.put'&&event.data.id===data.id);
-  state=await storage.atomicUpdate(current=>append(merge(current,state),type,data,device));
+  state=await storage.atomicUpdate(current=>{
+    if(type==='slot.put'&&data.active&&materialize(current).entries.get(data.taskId)?.some(item=>item.data.slot===data.slot))throw new Error('这一步已经结算，未重复计分。请查看档案。');
+    return append(current,type,data,device);
+  });
   if(creatingTask)game.preferTask(data.id);
   render();cloud.dirty();scheduleSync();
 }
-function scheduleSync(delay=1800){if(!syncClient)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>synchronize(),delay);}
+function scheduleSync(delay=1800){if(!syncClient||fatal)return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>synchronize(),delay);}
 async function synchronize(){
+  if(fatal)return;
   if(!syncClient){if(page!=='settings')location.hash='settings';return;}
   if(syncing){syncQueued=true;return;}
   if(!navigator.onLine){status('离线 · 已保存在本机');return;}
@@ -40,7 +53,7 @@ async function synchronize(){
   cloud.syncing(client);
   let pending=state;
   try {
-    const result=await client.sync(()=>merge(pending,state,storage.load()),combined=>{pending=merge(pending,combined);});
+    const result=await client.sync(async()=>merge(pending,state,await storage.loadForSync(client)),combined=>{pending=merge(pending,combined);});
     if(client!==syncClient)return;
     state=await storage.atomicUpdate(current=>client===syncClient?merge(current,state,pending):current);
     if(client!==syncClient)return;
@@ -156,16 +169,11 @@ function achievements(current){
     ${future?`<div class="sealed-milestones" role="note"><span aria-hidden="true">✧</span><div><strong>还有 ${future} 枚职业里程碑，留待以后发现。</strong><p>已计入本卷收藏总数。到达前一阶段后，它们会逐一展开。</p></div></div>`:''}
     ${!list.length?'<p class="no-result">没有匹配的成就，换一个关键词试试。</p>':''}`;
 }
-function settings(){
+function settings(current){
   const config=storage.readConfig();
-  return `<div class="page-title"><h1>同步与设置</h1><p>你的档案，随身带走。</p></div>
-  <div class="settings-page">${cloud.panel()}
-    <details class="panel settings-detail" id="backup-settings"><summary>备份与恢复 <span>独立留一份档案</span></summary>
-      <p class="muted">导入只合并，不替换。备份口令由你保存，遗失无法恢复。</p>
-      <label>备份口令<input id="backup-password" type="password" minlength="12" autocomplete="off" placeholder="至少12字符"></label>
-      <div class="actions-row"><button class="primary" data-action="export">导出加密备份</button><label class="quiet compact" for="import-file">导入备份</label><input id="import-file" type="file" accept=".json,application/json" hidden></div>
-      <p class="save-note">本机 ${state.events.length} 条事件 · 清理浏览器前请备份</p>
-    </details>
+  const managed=storage.info()?.binding?.mode==='accounts';
+  return `<div class="page-title"><h1>存档与设置</h1></div>
+  <div class="settings-page">${archivePanel(current)}${cloud.hosted()?cloud.panel():''}
     <details class="panel settings-detail" id="game-settings"><summary>游戏与 AI <span>玩法、规则与出题服务</span></summary>
       <h3>新手指南</h3><p class="muted">从领取第一份委托到完成首次晋升。</p><button class="quiet compact" data-action="tutorial">重新阅读录用通知</button>
       <h3>AI 出题与成就识别</h3><p class="muted">${director.connected()?'本页已设置 AI 服务。':'当前使用本地规则，也可从聊天助手领取委托。'}</p><button class="quiet compact" data-action="director-settings">${director.connected()?'管理 AI 服务':'连接 AI 服务'}</button>
@@ -173,24 +181,32 @@ function settings(){
       <p class="save-note">等级50封顶，之后经验记为余韵。晋升需要经验与代表成果。</p>
     </details>
     <details class="panel settings-detail" id="install-settings"><summary>安装到设备 <span>手机与电脑都能使用</span></summary>
-      <p class="install-help"><strong>iPhone / iPad</strong>：Safari打开本站 → 分享 → 添加到主屏幕。</p><p class="install-help"><strong>Android / 电脑Chrome</strong>：浏览器菜单 → 安装应用。</p><p class="install-help">首次在线加载后可离线使用，清理浏览器数据可能移除本机记录。</p><button class="quiet compact" data-action="persist">请求保留本机存档</button>
+      <p class="install-help"><strong>iPhone / iPad</strong>：Safari 打开本站 → 分享 → 添加到主屏幕。</p><p class="install-help"><strong>Android / 电脑 Chrome</strong>：浏览器菜单 → 安装应用。</p><p class="install-help">首次在线加载后可离线使用。若主屏幕与浏览器的进度不同，用备份文件导入即可。</p>
     </details>
-    <details class="panel settings-detail" id="advanced-sync"><summary>高级：手动连接 <span>兼容原来的仓库令牌方式</span></summary>
+    <details class="panel settings-detail" id="cloud-settings" ${managed&&cloud.hosted()?'hidden':''} ${cloud.showSettings()||syncClient&&!cloud.hosted()?'open':''}><summary>高级：个人同步 <span>${syncClient&&!cloud.hosted()?esc(connection):'可选 · 自有 GitHub 私有库'}</span></summary>
+    ${cloud.hosted()?'<p class="muted">上方提供本站账号同步，无需创建仓库。若要改用自有仓库，请先退出账号同步，再配置独立服务。</p><button class="quiet" data-cloud="service">配置自有仓库服务</button>':cloud.panel()}
+    <details class="disclosure" id="advanced-sync"><summary>手动连接私有库</summary>
       <p class="muted">旧方式仅保留本页连接，不记住令牌。GitHub登录用户无需填写。</p><div class="notice">${esc(connection)}</div>
-      ${cloud.hasSession()?'<p class="muted">已在上方使用 GitHub 登录，不需要再填令牌。要切换连接方式，请先退出此设备。</p>':`<form id="sync-form"><div class="two-col"><label>GitHub 用户名<input name="owner" value="${esc(config.owner||'yiy1x')}" required autocomplete="off"></label><label>私有同步仓库<input name="repo" value="${esc(config.repo||'wanxiang-vault')}" required autocomplete="off"></label></div><label>仅此仓库的 Fine-grained token<input name="token" type="password" required autocomplete="off" placeholder="Contents: Read and write"></label><label>你自定的加密口令（至少12字符）<input name="password" type="password" minlength="12" required autocomplete="off" placeholder="每台设备使用相同口令"></label><label class="checkline"><input type="checkbox" name="consent" required>我同意将加密学习档案同步到上述私有 GitHub 仓库。</label><div class="actions-row"><button class="primary" type="submit">解锁并同步</button><button type="button" class="quiet" data-action="disconnect">断开本页连接</button></div></form>`}
+      ${cloud.hasSession()?'<p class="muted">已在上方使用 GitHub 登录，不需要再填令牌。要切换连接方式，请先退出此设备。</p>':`<form id="sync-form"><div class="two-col"><label>GitHub 用户名<input name="owner" value="${esc(config.owner||'')}" required autocomplete="off"></label><label>私有同步仓库<input name="repo" value="${esc(config.repo||'')}" placeholder="wanxiang-vault" required autocomplete="off"></label></div><label>仅此仓库的 Fine-grained token<input name="token" type="password" required autocomplete="off" placeholder="Contents: Read and write"></label><label>你自定的加密口令（至少12字符）<input name="password" type="password" minlength="12" required autocomplete="off" placeholder="每台设备使用相同口令"></label><label class="checkline"><input type="checkbox" name="consent" required>我同意将加密学习档案同步到上述私有 GitHub 仓库。</label><div class="actions-row"><button class="primary" type="submit">解锁并同步</button><button type="button" class="quiet" data-action="disconnect">断开本页连接</button></div></form>`}
       <p class="save-note">仅限私有库的窄权限令牌。正文先在本机加密，GitHub收到密文；令牌和口令不持久保存。</p>
       <p class="save-note"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">创建 Fine-grained token</a> · 仅选择存档库，Contents: Read and write。</p>
-    </details>
+    </details></details>
     <p class="settings-version">v${VERSION} · <a href="https://github.com/yiy1x/wanxiang-archive" target="_blank" rel="noopener noreferrer">GitHub 源码</a></p>
   </div>`;
 }
 function render(){
   page=location.hash.slice(1)||'explore';
   if(!['explore','character','knowledge','achievements','settings'].includes(page))page='explore';
-  const names={explore:'探索台',character:'职业',knowledge:'知识图鉴',achievements:'成就录',settings:'同步与设置'};
+  const names={explore:'探索台',character:'职业',knowledge:'知识图鉴',achievements:'成就录',settings:'存档与设置'};
   byId('page-caption').textContent=names[page];document.title=`${names[page]} · 万象档案`;
   document.querySelectorAll('#nav a').forEach(link=>{if(link.dataset.page===page)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
-  if(fatal){main.innerHTML=`<div class="error-box"><h2>暂时不能读取本机存档</h2><p>${esc(fatal)}</p><div class="actions-row"><button class="quiet" data-action="rescue">导出原始存档</button><button class="quiet" data-action="restore-snapshot">恢复上次快照</button></div></div>`;return;}
+  main.removeAttribute('aria-busy');document.querySelector('.topbar [data-action=new]').disabled=Boolean(fatal);
+  if(fatal){
+    byId('local-state').textContent='存档未打开';
+    const recoverable=['corrupt','legacy_corrupt'].includes(fatal.code);
+    main.innerHTML=`<div class="error-box" role="alert"><h2>暂时不能读取本机存档</h2><p>${esc(fatal.message)}</p><div class="actions-row"><button class="primary" data-action="retry-storage">重新打开</button><button class="quiet" data-action="rescue">导出原始资料</button>${recoverable?'<button class="quiet" data-action="restore-snapshot">恢复上次快照</button><button class="quiet" data-archive="recover">从备份恢复</button>':''}</div></div>`;
+    return;
+  }
   const samePage=main.dataset.view===page;
   const activeControl=samePage&&main.contains(document.activeElement)?document.activeElement:null;
   let focusSelector=null;
@@ -284,10 +300,10 @@ async function handleAction(button){
   if(action==='archive'){const task=view().tasks.find(item=>item.id===id);const {event,...data}=task;await commit('task.put',{...data,archived:!task.archived});byId('detail-dialog').close();toast(task.archived?'已移回探索台。':'已归档，经验与知识仍保留。');}
   if(action==='revoke-proof')confirm('撤回这枚成就的证据。保留任务经验，重新核对职业晋升。',async()=>{const event=view().proofReady.get(id);if(!event)return;await commit('proof.put',{code:id,taskId:event.data.taskId,note:event.data.note.slice(0,4000),active:false});byId('detail-dialog').close();toast('已撤回，可在有新证据后重新记录。');});
   if(action==='disconnect'){if(cloud.hasSession())throw new Error('请在云存档卡片中退出此设备。');syncClient?.close();syncClient=null;syncQueued=false;clearTimeout(syncTimer);status('已断开同步');render();toast('已断开本页连接，远端存档未删除。');}
-  if(action==='export'){const password=byId('backup-password').value;if(password.length<12)throw new Error('先填写至少12字符的备份口令。');download(`万象档案-${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(await encrypt(state,password)));toast('加密备份已导出，请妥善保存口令。');}
   if(action==='persist'){const persisted=await navigator.storage?.persist?.();toast(persisted?'浏览器已允许持久存储，仍建议另存备份。':'浏览器未授予持久存储，请定期备份。');}
-  if(action==='rescue')download('万象档案-原始存档.json',storage.rawBackup());
-  if(action==='restore-snapshot')confirm('使用上一次本机快照恢复。请先导出当前原始存档。',async()=>{const raw=storage.lastBackup();if(!raw)throw new Error('没有找到上次快照。');const next=validate(JSON.parse(raw));storage.save(next);fatal='';device=storage.deviceId();state=next;render();toast('已恢复上次快照。');});
+  if(action==='retry-storage')location.reload();
+  if(action==='rescue')confirm('原始资料是未加密的抢救副本，可能含私人笔记。请仅在自己的设备上保存，不要公开分享。',async()=>download('万象档案-原始资料-未加密.json',await storage.rawBackup()));
+  if(action==='restore-snapshot')confirm('恢复到上一次本机快照？最近一次修改可能不在其中。请先导出原始资料。',async()=>{acceptArchive(await storage.recoverPrevious(),true);toast('已恢复上次快照。');});
 }
 document.addEventListener('click',event=>{const close=event.target.closest('[data-close]');if(close){close.closest('dialog').close();return;}const button=event.target.closest('[data-action]');if(button){handleAction(button).catch(describeError);}});
 byId('kind-select').addEventListener('change',updateKind);
@@ -313,7 +329,6 @@ byId('complete-form').addEventListener('submit',async event=>{
 byId('proof-form').addEventListener('submit',async event=>{event.preventDefault();const button=event.target.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;try{const form=new FormData(event.target),note=form.get('note').trim();if(note.length<4)throw new Error('请说明成果与条件的对应关系。');await commit('proof.put',{code:proofContext,taskId:form.get('taskId'),note,active:true});byId('proof-dialog').close();toast(view().awards.has(proofContext)?'成就已点亮。':'代表成果已保存，积累达标后会自动晋升。');}catch(error){describeError(error);}finally{button.disabled=false;}});
 byId('confirm-form').addEventListener('submit',async event=>{event.preventDefault();byId('confirm-dialog').close();try{await confirmAction?.();}catch(error){describeError(error);}finally{confirmAction=null;}});
 document.addEventListener('submit',event=>{if(event.target.id!=='sync-form')return;event.preventDefault();const form=new FormData(event.target),config={owner:form.get('owner').trim(),repo:form.get('repo').trim(),token:form.get('token').trim(),password:form.get('password')};try{if(cloud.hasSession())throw new Error('请先退出 GitHub 登录，再使用手动连接。');cloud.stop();const next=new GitHubSync(config);storage.writeConfig(config);syncClient?.close();syncClient=next;event.target.elements.token.value='';event.target.elements.password.value='';event.target.querySelector('input[type=checkbox]').checked=false;synchronize();}catch(error){describeError(error);}});
-document.addEventListener('change',async event=>{if(event.target.id!=='import-file')return;try{const file=event.target.files[0];if(!file)return;if(file.size>12000000)throw new Error('备份过大，当前最多支持12MB。');const password=byId('backup-password').value;if(password.length<12)throw new Error('请先填写备份口令。');const imported=validate(await decrypt(JSON.parse(await file.text()),password));const count=imported.events.length;confirm(`将合并 ${count} 条加密备份事件；不会替换或删除当前记录。是否继续？`,async()=>{state=await storage.combine(imported);render();scheduleSync();toast('备份合并完成。');});}catch(error){describeError(error);}event.target.value='';});
 document.addEventListener('input',event=>{if(!['knowledge-search','achievement-search'].includes(event.target.id))return;search=event.target.value;if(!event.isComposing)render();});
 byId('sync-now').addEventListener('click',synchronize);
 function route(){
@@ -326,10 +341,23 @@ function route(){
   }
 }
 window.addEventListener('hashchange',route);
-window.addEventListener('storage',event=>{if(event.key==='wanxiang-state-v1'){try{state=merge(state,storage.load());render();}catch(error){describeError(error);}}});
+function acceptArchive(next,restored){
+  state=next;device=storage.deviceId();
+  if(restored){fatal='';status('本机存档');}
+  render();cloud.dirty();scheduleSync();
+}
+async function refreshArchive(){
+  if(fatal)return;
+  try{
+    const before=storage.info(),next=await storage.load(),after=storage.info();
+    if(before.revision!==after.revision||state.events.length!==next.events.length){state=next;render();cloud.dirty();scheduleSync();}
+    else if(page==='settings'&&(before.backup?.at!==after.backup?.at||before.notice!==after.notice||before.binding?.userId!==after.binding?.userId))render();
+  }catch(error){describeError(error);}
+}
 window.addEventListener('online',()=>{status(syncClient?'网络恢复 · 等待同步':'本机存档');scheduleSync();});
 window.addEventListener('offline',()=>status('离线 · 继续探索，记录保存在本机'));
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{state=merge(state,storage.load());render();scheduleSync();}catch(error){describeError(error);}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshArchive().then(()=>scheduleSync());});
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshArchive().then(()=>scheduleSync());});
 setInterval(()=>{if(syncClient&&!document.hidden)synchronize();},60000);
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;byId('install').hidden=false;});
 byId('install').addEventListener('click',async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;byId('install').hidden=true;}});
@@ -347,6 +375,8 @@ const cloud=setupCloud({
   stopSync:()=>{syncClient?.close();syncClient=null;syncQueued=false;clearTimeout(syncTimer);},
   isCurrent:client=>client===syncClient,manualConnection:()=>syncClient instanceof GitHubSync?connection:'',synchronize,status,toast,render,
 });
+setupArchive({render,toast,download,accept:acceptArchive,recovering:()=>Boolean(fatal)});
+storage.subscribe(refreshArchive);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>toast('离线缓存尚未就绪。'));
 fillOptions();route();status(navigator.onLine?'本机存档':'离线 · 本机存档');
 if(!fatal)cloud.init().catch(describeError);
